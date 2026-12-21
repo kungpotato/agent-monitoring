@@ -100,6 +100,7 @@ def compute_score(
 def push_to_otlp(
     metrics: list[dict],
     repo: str,
+    service: str,
     pr_num: str,
     author: str,
     agent: str,
@@ -125,6 +126,7 @@ def push_to_otlp(
                     "attributes": [
                         {"key": "service.name", "value": {"stringValue": "ci-mr-evaluation"}},
                         {"key": "repository", "value": {"stringValue": repo}},
+                        {"key": "service", "value": {"stringValue": service}},
                         {"key": "pr.number", "value": {"stringValue": pr_num}},
                         {"key": "user.id", "value": {"stringValue": author}},
                         {"key": "team.id", "value": {"stringValue": team}},
@@ -174,8 +176,9 @@ def main() -> int:
     ap.add_argument("--cycle-time-hours", type=float, default=None, help="Jira/branch cycle time in hours (auto-estimated if omitted)")
     ap.add_argument("--jira-key", default=os.environ.get("JIRA_ISSUE_KEY", ""), help="Explicit Jira issue key (auto-extracted from branch/commits/PR if omitted)")
     ap.add_argument("--jira-reopened", action="store_true", help="Flag if this Jira ticket was reopened by QA")
-    ap.add_argument("--domain", default=os.environ.get("DOMAIN_ID", ""), help="Tech Domain (obd, tsl, cws)")
-    ap.add_argument("--squad", default=os.environ.get("SQUAD_ID", ""), help="Squad (kyc, onboarding, inno, trade, fiat, crypto)")
+    ap.add_argument("--domain", default=os.environ.get("DOMAIN_ID", ""), help="Tech Domain (obd, tsl, cws; auto-resolved from repo/service if omitted)")
+    ap.add_argument("--squad", default=os.environ.get("SQUAD_ID", ""), help="Squad (kyc, onboarding, inno, trade, fiat, crypto; auto-resolved from repo/service if omitted)")
+    ap.add_argument("--service", default=os.environ.get("SERVICE_NAME", ""), help="Service / Repo name (auto-detected from git remote or --repo if omitted)")
     ap.add_argument("--branch", default=os.environ.get("GIT_BRANCH", ""), help="Git branch name (auto-detected if omitted)")
     ap.add_argument("--skill-mode", choices=["approved_skill", "unapproved_skill", "no_skill"], default=os.environ.get("SKILL_MODE", "approved_skill"))
     ap.add_argument("--skill-version", default=os.environ.get("SKILL_VERSION", "1.0.0"), help="Skill registry version used for this MR")
@@ -193,11 +196,13 @@ def main() -> int:
         cwd=os.getcwd(),
         explicit_domain=args.domain,
         explicit_squad=args.squad,
+        explicit_service=args.service or (args.repo if args.repo != "local" else ""),
         explicit_jira_key=args.jira_key,
         git_branch=args.branch,
         extra_texts=[args.pr_title, args.pr_body],
         include_commits=True,
     )
+    service = ctx["service"]
     domain = ctx["domain"]
     squad = ctx["squad"]
     jira_key = ctx["jira_key"]
@@ -223,6 +228,7 @@ def main() -> int:
 
     base_attrs = {
         "agent": args.agent,
+        "service": service,
         "domain": domain,
         "squad": squad,
         "jira.project": jira_project,
@@ -259,6 +265,7 @@ def main() -> int:
         }
 
     result = {
+        "service": service,
         "domain": domain,
         "squad": squad,
         "jira_key": jira_key,
@@ -310,6 +317,7 @@ def main() -> int:
     rc = push_to_otlp(
         metrics,
         args.repo,
+        service,
         args.pr_number,
         args.author,
         args.agent,

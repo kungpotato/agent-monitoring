@@ -69,22 +69,20 @@ if [[ -z "$USER_EMAIL" ]]; then
   echo "ERROR: --email is required (or set git config --global user.email)." >&2
   exit 1
 fi
-if [[ -z "$SQUAD_ID" ]]; then
-  SQUAD_ID="${TEAM_ID:-onboarding}"
+# Note: domain & squad are intentionally NOT hardcoded per developer by default,
+# because a developer may work across multiple domains/squads. Hooks and CI
+# auto-resolve domain + squad dynamically from each repository/service name via
+# registry/domains.json (service_catalog / service_patterns) or `.agent-domain`.
+RESOURCE_ATTRS="user.id=${USER_ID},user.email=${USER_EMAIL},user.name=${USER_NAME},department=${DEPARTMENT},cost_center=${COST_CENTER},organization=${ORGANIZATION},location=${LOCATION},role=${ROLE}"
+if [[ -n "$DOMAIN_ID" ]]; then
+  RESOURCE_ATTRS="${RESOURCE_ATTRS},domain=${DOMAIN_ID}"
 fi
-if [[ -z "$DOMAIN_ID" ]]; then
-  case "$SQUAD_ID" in
-    kyc|onboarding) DOMAIN_ID="obd" ;;
-    inno|trade) DOMAIN_ID="tsl" ;;
-    fiat|crypto) DOMAIN_ID="cws" ;;
-    *) DOMAIN_ID="obd" ;;
-  esac
+if [[ -n "$SQUAD_ID" ]]; then
+  RESOURCE_ATTRS="${RESOURCE_ATTRS},squad=${SQUAD_ID}"
 fi
-if [[ -z "$TEAM_ID" ]]; then
-  TEAM_ID="${SQUAD_ID}"
+if [[ -n "$TEAM_ID" ]]; then
+  RESOURCE_ATTRS="${RESOURCE_ATTRS},team.id=${TEAM_ID}"
 fi
-
-RESOURCE_ATTRS="user.id=${USER_ID},user.email=${USER_EMAIL},user.name=${USER_NAME},department=${DEPARTMENT},domain=${DOMAIN_ID},squad=${SQUAD_ID},team.id=${TEAM_ID},cost_center=${COST_CENTER},organization=${ORGANIZATION},location=${LOCATION},role=${ROLE}"
 
 echo "==> 1/5 Writing ~/.gemini/config/scripts/.env.otel (chmod 600)"
 mkdir -p "${HOME}/.gemini/config/scripts"

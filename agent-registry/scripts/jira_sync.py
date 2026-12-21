@@ -97,6 +97,7 @@ def parse_webhook_payload(data: dict) -> dict:
 
 def push_to_otlp(
     metrics: list[dict],
+    service: str,
     domain: str,
     squad: str,
     jira_key: str,
@@ -119,6 +120,7 @@ def push_to_otlp(
                 "resource": {
                     "attributes": [
                         {"key": "service.name", "value": {"stringValue": "jira-delivery-sync"}},
+                        {"key": "service", "value": {"stringValue": service}},
                         {"key": "domain", "value": {"stringValue": domain}},
                         {"key": "squad", "value": {"stringValue": squad}},
                         {"key": "team.id", "value": {"stringValue": squad}},
@@ -158,6 +160,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--from-webhook", action="store_true", help="Read Jira Automation Webhook JSON from stdin")
     ap.add_argument("--jira-key", default="")
+    ap.add_argument("--service", default="", help="Service / Repo name (auto-maps to domain & squad via domains.json)")
     ap.add_argument("--domain", default="")
     ap.add_argument("--squad", default="")
     ap.add_argument("--agent", default="claude-code")
@@ -186,7 +189,13 @@ def main() -> int:
         if parsed["skill_mode"] != "no_skill":
             skill_mode = parsed["skill_mode"]
 
-    ctx = resolve_context(explicit_domain=args.domain, explicit_squad=args.squad, explicit_jira_key=jira_key)
+    ctx = resolve_context(
+        explicit_domain=args.domain,
+        explicit_squad=args.squad,
+        explicit_service=args.service,
+        explicit_jira_key=jira_key,
+    )
+    service = ctx["service"]
     domain = ctx["domain"]
     squad = ctx["squad"]
     jira_key = ctx["jira_key"]
@@ -199,6 +208,7 @@ def main() -> int:
         return [{"key": k, "value": {"stringValue": str(v)}} for k, v in d.items()]
 
     common = {
+        "service": service,
         "domain": domain,
         "squad": squad,
         "jira.project": jira_project,
@@ -265,6 +275,7 @@ def main() -> int:
         )
 
     summary = {
+        "service": service,
         "domain": domain,
         "squad": squad,
         "jira_key": jira_key,
@@ -278,7 +289,7 @@ def main() -> int:
         "cost_usd": args.cost_usd,
     }
     print(json.dumps(summary, indent=2))
-    return push_to_otlp(metrics, domain, squad, jira_key, jira_project, args.agent)
+    return push_to_otlp(metrics, service, domain, squad, jira_key, jira_project, args.agent)
 
 
 if __name__ == "__main__":

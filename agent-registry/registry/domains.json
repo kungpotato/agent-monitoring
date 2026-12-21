@@ -1,7 +1,7 @@
 {
-  "schema_version": "1.1.0",
-  "default_domain": "obd",
-  "default_squad": "onboarding",
+  "schema_version": "1.2.0",
+  "default_domain": "unassigned",
+  "default_squad": "unassigned",
   "domains": {
     "obd": {
       "display_name": "OBD",
@@ -24,6 +24,28 @@
     "fiat": "cws",
     "crypto": "cws"
   },
+  "service_catalog": {
+    "kyc-service": { "domain": "obd", "squad": "kyc" },
+    "kyc-web": { "domain": "obd", "squad": "kyc" },
+    "onboarding-api": { "domain": "obd", "squad": "onboarding" },
+    "onboarding-app": { "domain": "obd", "squad": "onboarding" },
+    "inno-lab": { "domain": "tsl", "squad": "inno" },
+    "inno-ai-sandbox": { "domain": "tsl", "squad": "inno" },
+    "trade-engine": { "domain": "tsl", "squad": "trade" },
+    "trade-web": { "domain": "tsl", "squad": "trade" },
+    "fiat-gateway": { "domain": "cws", "squad": "fiat" },
+    "fiat-settlement": { "domain": "cws", "squad": "fiat" },
+    "crypto-custody": { "domain": "cws", "squad": "crypto" },
+    "crypto-wallet": { "domain": "cws", "squad": "crypto" }
+  },
+  "service_patterns": [
+    { "pattern": "(^|[-_/.])kyc($|[-_/.])", "domain": "obd", "squad": "kyc" },
+    { "pattern": "(^|[-_/.])(onboarding|onboard|onb)($|[-_/.])", "domain": "obd", "squad": "onboarding" },
+    { "pattern": "(^|[-_/.])inno($|[-_/.])", "domain": "tsl", "squad": "inno" },
+    { "pattern": "(^|[-_/.])(trade|trading|orderbook)($|[-_/.])", "domain": "tsl", "squad": "trade" },
+    { "pattern": "(^|[-_/.])fiat($|[-_/.])", "domain": "cws", "squad": "fiat" },
+    { "pattern": "(^|[-_/.])(crypto|wallet|custody|stablecoin|chain)($|[-_/.])", "domain": "cws", "squad": "crypto" }
+  ],
   "jira_project_to_domain": {
     "OBD": "obd",
     "KYC": "obd",
@@ -48,19 +70,6 @@
     "FIAT": "fiat",
     "CRYPTO": "crypto",
     "CRP": "crypto"
-  },
-  "workspace_to_squad": {
-    "kyc": "kyc",
-    "onboarding": "onboarding",
-    "inno": "inno",
-    "trade": "trade",
-    "fiat": "fiat",
-    "crypto": "crypto"
-  },
-  "workspace_to_domain": {
-    "obd": "obd",
-    "tsl": "tsl",
-    "cws": "cws"
   },
   "jira_key_blocklist": [
     "UTF",

@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Fast Domain, Squad & Jira Issue Key extractor for local hooks and CI pipelines.
+"""Service/Repo-First Domain, Squad & Jira Context Resolver.
 
-Org hierarchy (from registry/domains.json):
-  - obd -> kyc, onboarding
-  - tsl -> inno, trade
-  - cws -> fiat, crypto
+Because a single developer can work across multiple domains and squads, Domain
+and Squad are resolved dynamically from the active Git repository / Service
+name first — NEVER hardcoded solely to a developer's profile.
 
-Resolves (domain, squad, jira_key, jira_project, git_branch, workspace) with zero
-manual developer input:
-  - Reads `.git/HEAD` directly (no subprocess spawn) for sub-millisecond speed.
-  - Supports repo-local `.agent-domain` (format: `obd` or `obd/kyc`).
-  - Auto-infers `domain` from `squad` or `jira.project` or repo name.
+Resolution priority:
+  1. Explicit CLI/env override (--domain/--squad or DOMAIN_ID/SQUAD_ID)
+  2. Repo-local `.agent-domain` file in Git root (`obd/kyc` or `key=value` lines)
+  3. Exact match in `registry/domains.json -> service_catalog` (by Git repo/service name)
+  4. Regex match in `registry/domains.json -> service_patterns` (by Git repo/service name)
+  5. Jira Project Key extracted from Git branch / PR / commits (`KYC-123` -> obd/kyc)
+  6. Optional fallback from OTEL_RESOURCE_ATTRIBUTES or `unassigned`
 """
 
 from __future__ import annotations
@@ -52,26 +53,33 @@ def find_git_root(cwd: str) -> Path | None:
     return None
 
 
-def read_git_branch_fast(cwd: str) -> str:
-    """Read current Git branch directly from `.git/HEAD` (supports worktrees)."""
-    git_root = find_git_root(cwd)
-    if not git_root:
-        return ""
+def resolve_git_dir(git_root: Path) -> Path | None:
     git_entry = git_root / ".git"
-    head_file: Path | None = None
     if git_entry.is_dir():
-        head_file = git_entry / "HEAD"
-    elif git_entry.is_file():
+        return git_entry
+    if git_entry.is_file():
         try:
             first_line = git_entry.read_text(encoding="utf-8").strip()
             if first_line.startswith("gitdir:"):
                 gitdir = Path(first_line.split(":", 1)[1].strip())
                 if not gitdir.is_absolute():
                     gitdir = (git_root / gitdir).resolve()
-                head_file = gitdir / "HEAD"
+                return gitdir
         except Exception:
-            return ""
-    if not head_file or not head_file.exists():
+            return None
+    return None
+
+
+def read_git_branch_fast(cwd: str) -> str:
+    """Read current Git branch directly from `.git/HEAD` (zero subprocess spawn)."""
+    git_root = find_git_root(cwd)
+    if not git_root:
+        return ""
+    gitdir = resolve_git_dir(git_root)
+    if not gitdir:
+        return ""
+    head_file = gitdir / "HEAD"
+    if not head_file.exists():
         return ""
     try:
         content = head_file.read_text(encoding="utf-8").strip()
@@ -82,6 +90,57 @@ def read_git_branch_fast(cwd: str) -> str:
     if content.startswith("ref: "):
         return content[len("ref: "):]
     return ""
+
+
+def normalize_repo_name(raw: str) -> str:
+    """Extract clean repo/service slug from URL, `org/repo`, or directory name."""
+    s = (raw or "").strip()
+    if not s:
+        return ""
+    s = s.rstrip("/")
+    if s.endswith(".git"):
+        s = s[:-4]
+    # Handle ssh `git@github.com:org/repo` or https `https://.../org/repo`
+    s = re.split(r"[:/]", s)[-1]
+    return s.strip().lower()
+
+
+def read_git_repo_name_fast(cwd: str) -> str:
+    """Read repository name from `.git/config` remote origin URL, fallback to git root folder."""
+    git_root = find_git_root(cwd)
+    if not git_root:
+        return Path(cwd).name.lower() if cwd else ""
+    gitdir = resolve_git_dir(git_root)
+    if gitdir:
+        # Handle worktrees whose common config sits in commondir
+        config_candidates = [gitdir / "config"]
+        commondir_file = gitdir / "commondir"
+        if commondir_file.exists():
+            try:
+                cd = Path(commondir_file.read_text(encoding="utf-8").strip())
+                if not cd.is_absolute():
+                    cd = (gitdir / cd).resolve()
+                config_candidates.append(cd / "config")
+            except Exception:
+                pass
+        for cfg_file in config_candidates:
+            if not cfg_file.exists():
+                continue
+            try:
+                in_origin = False
+                for line in cfg_file.read_text(encoding="utf-8", errors="ignore").splitlines():
+                    stripped = line.strip()
+                    if stripped.startswith("["):
+                        in_origin = stripped.lower() == '[remote "origin"]'
+                    elif in_origin and stripped.lower().startswith("url"):
+                        parts = stripped.split("=", 1)
+                        if len(parts) == 2:
+                            name = normalize_repo_name(parts[1])
+                            if name:
+                                return name
+            except Exception:
+                pass
+    return git_root.name.lower()
 
 
 def read_recent_commit_subjects(cwd: str, limit: int = 3) -> str:
@@ -99,7 +158,6 @@ def read_recent_commit_subjects(cwd: str, limit: int = 3) -> str:
 
 
 def extract_jira_key(texts: list[str], blocklist: set[str] | None = None) -> tuple[str, str]:
-    """Return (jira_key, jira_project) from the first matching text, or ('', 'UNLINKED')."""
     blocked = blocklist if blocklist is not None else DEFAULT_BLOCKLIST
     for text in texts:
         if not text:
@@ -113,23 +171,44 @@ def extract_jira_key(texts: list[str], blocklist: set[str] | None = None) -> tup
     return "", "UNLINKED"
 
 
-def read_repo_domain_file(cwd: str) -> tuple[str, str]:
-    """Read `.agent-domain` file (`domain` or `domain/squad`)."""
+def read_repo_domain_file(cwd: str) -> tuple[str, str, str]:
+    """Read `.agent-domain` file in git root.
+
+    Supports either:
+      - `obd/kyc` (single line)
+      - `domain=obd`, `squad=kyc`, `service=kyc-service` (key=value lines)
+    """
     git_root = find_git_root(cwd)
     if not git_root:
-        return "", ""
+        return "", "", ""
     domain_file = git_root / ".agent-domain"
-    if domain_file.exists():
-        try:
-            val = domain_file.read_text(encoding="utf-8").strip().splitlines()[0].strip().lower()
+    if not domain_file.exists():
+        return "", "", ""
+    dom, sq, svc = "", "", ""
+    try:
+        lines = [ln.strip() for ln in domain_file.read_text(encoding="utf-8").splitlines() if ln.strip() and not ln.strip().startswith("#")]
+        if not lines:
+            return "", "", ""
+        if "=" in lines[0]:
+            for ln in lines:
+                if "=" in ln:
+                    k, v = ln.split("=", 1)
+                    k, v = k.strip().lower(), v.strip().lower()
+                    if k == "domain":
+                        dom = v
+                    elif k == "squad":
+                        sq = v
+                    elif k == "service":
+                        svc = v
+        else:
+            val = lines[0].lower()
             if "/" in val:
-                d, s = val.split("/", 1)
-                return d.strip(), s.strip()
-            if val:
-                return val, ""
-        except Exception:
-            pass
-    return "", ""
+                dom, sq = [x.strip() for x in val.split("/", 1)]
+            else:
+                dom = val
+    except Exception:
+        return "", "", ""
+    return dom, sq, svc
 
 
 def parse_resource_attr_map(raw: str) -> dict[str, str]:
@@ -145,17 +224,20 @@ def parse_resource_attr_map(raw: str) -> dict[str, str]:
     return out
 
 
-def match_keyword(text: str, mapping: dict[str, str]) -> str:
-    low = (text or "").lower()
-    if not low:
-        return ""
-    if low in mapping:
-        return mapping[low]
-    tokens = set(re.split(r"[^a-z0-9]+", low))
-    for k, v in mapping.items():
-        if k in tokens:
-            return v
-    return ""
+def match_service_catalog(service_name: str, domains_cfg: dict) -> tuple[str, str]:
+    """Match service/repo name against exact service_catalog, then regex service_patterns."""
+    svc = (service_name or "").strip().lower()
+    if not svc:
+        return "", ""
+    catalog = {k.lower(): v for k, v in (domains_cfg.get("service_catalog") or {}).items()}
+    if svc in catalog:
+        entry = catalog[svc] or {}
+        return str(entry.get("domain", "")).lower(), str(entry.get("squad", "")).lower()
+    for rule in domains_cfg.get("service_patterns") or []:
+        pat = rule.get("pattern") or ""
+        if pat and re.search(pat, svc, re.IGNORECASE):
+            return str(rule.get("domain", "")).lower(), str(rule.get("squad", "")).lower()
+    return "", ""
 
 
 def resolve_context(
@@ -163,19 +245,18 @@ def resolve_context(
     cfg: dict[str, str] | None = None,
     explicit_domain: str = "",
     explicit_squad: str = "",
+    explicit_service: str = "",
     explicit_jira_key: str = "",
     git_branch: str = "",
     extra_texts: list[str] | None = None,
     include_commits: bool = False,
 ) -> dict[str, str]:
-    """Resolve Domain, Squad & Jira context."""
+    """Resolve Service/Repo, Domain, Squad & Jira context."""
     domains_cfg = load_domains_config()
     blocklist = set(domains_cfg.get("jira_key_blocklist") or DEFAULT_BLOCKLIST)
     squad_to_dom = {k.lower(): v.lower() for k, v in (domains_cfg.get("squad_to_domain") or {}).items()}
     proj_to_dom = {k.upper(): v.lower() for k, v in (domains_cfg.get("jira_project_to_domain") or {}).items()}
     proj_to_sq = {k.upper(): v.lower() for k, v in (domains_cfg.get("jira_project_to_squad") or {}).items()}
-    ws_to_sq = {k.lower(): v.lower() for k, v in (domains_cfg.get("workspace_to_squad") or {}).items()}
-    ws_to_dom = {k.lower(): v.lower() for k, v in (domains_cfg.get("workspace_to_domain") or {}).items()}
 
     branch = (
         git_branch
@@ -200,41 +281,55 @@ def resolve_context(
 
     jira_key, jira_project = extract_jira_key(candidate_texts, blocklist=blocklist)
 
-    res_attrs = parse_resource_attr_map((cfg or {}).get("OTEL_RESOURCE_ATTRIBUTES", ""))
-    workspace = Path(cwd).name if cwd else ""
-    repo_domain, repo_squad = read_repo_domain_file(cwd)
+    repo_domain, repo_squad, repo_service = read_repo_domain_file(cwd)
+    env_repo = os.environ.get("GITHUB_REPOSITORY") or os.environ.get("CI_PROJECT_PATH") or ""
+    service = (
+        normalize_repo_name(explicit_service)
+        or normalize_repo_name(os.environ.get("SERVICE_NAME", ""))
+        or repo_service
+        or normalize_repo_name(env_repo)
+        or read_git_repo_name_fast(cwd)
+        or "unknown"
+    )
 
-    squad_names = {k: k for k in squad_to_dom}
+    # Match service/repo name against service_catalog and service_patterns
+    svc_domain, svc_squad = match_service_catalog(service, domains_cfg)
+    if not svc_domain and cwd:
+        # Also try cwd folder name in case origin URL differs from local service subfolder
+        svc_domain, svc_squad = match_service_catalog(Path(cwd).name, domains_cfg)
+
+    res_attrs = parse_resource_attr_map((cfg or {}).get("OTEL_RESOURCE_ATTRIBUTES", ""))
+
+    # Priority: explicit -> .agent-domain -> service/repo catalog/pattern -> Jira project -> resource fallback -> unassigned
     squad = (
         explicit_squad.lower()
         or os.environ.get("SQUAD_ID", "").lower()
         or repo_squad
+        or svc_squad
         or proj_to_sq.get(jira_project, "")
-        or match_keyword(workspace, ws_to_sq)
-        or match_keyword(branch, squad_names)
         or res_attrs.get("squad", "").lower()
-        or (res_attrs.get("team.id", "").lower() if res_attrs.get("team.id", "").lower() in squad_to_dom else "")
-        or domains_cfg.get("default_squad", "onboarding")
+        or domains_cfg.get("default_squad", "unassigned")
     )
 
     domain = (
         explicit_domain.lower()
         or os.environ.get("DOMAIN_ID", "").lower()
         or repo_domain
+        or svc_domain
         or squad_to_dom.get(squad, "")
         or proj_to_dom.get(jira_project, "")
-        or match_keyword(workspace, ws_to_dom)
         or res_attrs.get("domain", "").lower()
-        or domains_cfg.get("default_domain", "obd")
+        or domains_cfg.get("default_domain", "unassigned")
     )
 
     return {
+        "service": service,
         "domain": domain,
         "squad": squad,
         "jira_key": jira_key,
         "jira_project": jira_project,
         "git_branch": branch,
-        "workspace": workspace or "none",
+        "workspace": Path(cwd).name if cwd else "none",
     }
 
 

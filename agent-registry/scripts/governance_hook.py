@@ -71,6 +71,8 @@ def parse_resource_attrs(raw: str, agent: str, ctx: dict[str, str] | None = None
     attrs["service.name"] = f"{agent}-governance"
     attrs["agent.client"] = agent
     if ctx:
+        if ctx.get("service"):
+            attrs["service"] = ctx["service"]
         if ctx.get("domain"):
             attrs["domain"] = ctx["domain"]
         if ctx.get("squad"):
@@ -185,15 +187,18 @@ def send_otlp(
 
 
 def inject_context_attrs(metrics: list[dict], ctx: dict[str, str]) -> list[dict]:
-    """Attach low-cardinality domain, squad, and jira.project labels to every datapoint."""
-    domain = ctx.get("domain") or "obd"
-    squad = ctx.get("squad") or "onboarding"
+    """Attach service/repo, domain, squad, and jira.project labels to every datapoint."""
+    service = ctx.get("service") or "unknown"
+    domain = ctx.get("domain") or "unassigned"
+    squad = ctx.get("squad") or "unassigned"
     jira_proj = ctx.get("jira_project") or "UNLINKED"
     for m in metrics:
         container = m.get("sum") or m.get("gauge") or {}
         for dp in container.get("dataPoints") or []:
             attrs = dp.setdefault("attributes", [])
             existing_keys = {a.get("key") for a in attrs}
+            if "service" not in existing_keys:
+                attrs.append(str_attr("service", service))
             if "domain" not in existing_keys:
                 attrs.append(str_attr("domain", domain))
             if "squad" not in existing_keys:

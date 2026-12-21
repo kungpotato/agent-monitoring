@@ -73,9 +73,10 @@ def resolve_git_jira_domain(cwd: str, cfg: dict[str, str]) -> dict[str, str]:
         if "=" in pair:
             kk, vv = pair.split("=", 1)
             res_map[kk.strip()] = vv.strip()
-    domain = res_map.get("domain") or "obd"
-    squad = res_map.get("squad") or res_map.get("team.id") or "onboarding"
+    domain = res_map.get("domain") or "unassigned"
+    squad = res_map.get("squad") or "unassigned"
     return {
+        "service": Path(cwd).name.lower() if cwd else "unknown",
         "domain": domain,
         "squad": squad,
         "jira_key": jira_key,
@@ -121,8 +122,9 @@ def build_otlp_payload(event: dict, cfg: dict[str, str]) -> dict | None:
     cwd = event.get("cwd") or ""
     ctx = resolve_git_jira_domain(cwd, cfg)
     workspace = ctx["workspace"]
+    service = ctx.get("service") or "unknown"
     domain = ctx["domain"]
-    squad = ctx.get("squad") or "onboarding"
+    squad = ctx.get("squad") or "unassigned"
     jira_project = ctx["jira_project"]
 
     now_ns = str(time.time_ns())
@@ -131,6 +133,7 @@ def build_otlp_payload(event: dict, cfg: dict[str, str]) -> dict | None:
     dp_attrs = [
         str_attr("model", model),
         str_attr("workspace", workspace),
+        str_attr("service", service),
         str_attr("domain", domain),
         str_attr("squad", squad),
         str_attr("jira.project", jira_project),
@@ -160,6 +163,8 @@ def build_otlp_payload(event: dict, cfg: dict[str, str]) -> dict | None:
 
     resource_attrs = parse_resource_attrs(cfg.get("OTEL_RESOURCE_ATTRIBUTES", ""))
     res_keys = {a["key"] for a in resource_attrs}
+    if "service" not in res_keys:
+        resource_attrs.append(str_attr("service", service))
     if "domain" not in res_keys:
         resource_attrs.append(str_attr("domain", domain))
     if "squad" not in res_keys:
