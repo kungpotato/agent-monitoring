@@ -73,9 +73,11 @@ def resolve_git_jira_domain(cwd: str, cfg: dict[str, str]) -> dict[str, str]:
         if "=" in pair:
             kk, vv = pair.split("=", 1)
             res_map[kk.strip()] = vv.strip()
-    domain = res_map.get("domain") or res_map.get("team.id") or "platform"
+    domain = res_map.get("domain") or "obd"
+    squad = res_map.get("squad") or res_map.get("team.id") or "onboarding"
     return {
         "domain": domain,
+        "squad": squad,
         "jira_key": jira_key,
         "jira_project": jira_project,
         "git_branch": branch,
@@ -120,6 +122,7 @@ def build_otlp_payload(event: dict, cfg: dict[str, str]) -> dict | None:
     ctx = resolve_git_jira_domain(cwd, cfg)
     workspace = ctx["workspace"]
     domain = ctx["domain"]
+    squad = ctx.get("squad") or "onboarding"
     jira_project = ctx["jira_project"]
 
     now_ns = str(time.time_ns())
@@ -129,6 +132,7 @@ def build_otlp_payload(event: dict, cfg: dict[str, str]) -> dict | None:
         str_attr("model", model),
         str_attr("workspace", workspace),
         str_attr("domain", domain),
+        str_attr("squad", squad),
         str_attr("jira.project", jira_project),
     ]
 
@@ -158,6 +162,8 @@ def build_otlp_payload(event: dict, cfg: dict[str, str]) -> dict | None:
     res_keys = {a["key"] for a in resource_attrs}
     if "domain" not in res_keys:
         resource_attrs.append(str_attr("domain", domain))
+    if "squad" not in res_keys:
+        resource_attrs.append(str_attr("squad", squad))
     if "jira.project" not in res_keys:
         resource_attrs.append(str_attr("jira.project", jira_project))
 

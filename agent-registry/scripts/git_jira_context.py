@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""Fast Domain & Jira Issue Key extractor for local hooks and CI pipelines.
+"""Fast Domain, Squad & Jira Issue Key extractor for local hooks and CI pipelines.
 
-Resolves (domain, jira_key, jira_project, git_branch) automatically with zero
+Org hierarchy (from registry/domains.json):
+  - obd -> kyc, onboarding
+  - tsl -> inno, trade
+  - cws -> fiat, crypto
+
+Resolves (domain, squad, jira_key, jira_project, git_branch, workspace) with zero
 manual developer input:
-  - Reads `.git/HEAD` directly (no subprocess spawn) for sub-millisecond speed
-    inside PreToolUse/PostToolUse hooks.
-  - Falls back to commit subjects / PR title / PR body when provided.
-  - Maps Jira project keys and workspace names to Tech Domains via
-    `registry/domains.json` or repo-local `.agent-domain`.
+  - Reads `.git/HEAD` directly (no subprocess spawn) for sub-millisecond speed.
+  - Supports repo-local `.agent-domain` (format: `obd` or `obd/kyc`).
+  - Auto-infers `domain` from `squad` or `jira.project` or repo name.
 """
 
 from __future__ import annotations
@@ -59,7 +62,6 @@ def read_git_branch_fast(cwd: str) -> str:
     if git_entry.is_dir():
         head_file = git_entry / "HEAD"
     elif git_entry.is_file():
-        # Worktree or submodule: `gitdir: /path/to/.git/worktrees/...`
         try:
             first_line = git_entry.read_text(encoding="utf-8").strip()
             if first_line.startswith("gitdir:"):
@@ -102,7 +104,6 @@ def extract_jira_key(texts: list[str], blocklist: set[str] | None = None) -> tup
     for text in texts:
         if not text:
             continue
-        # Normalize branch names like `feat/pay-1234-refund` -> uppercase check on copy
         for match in JIRA_KEY_RE.finditer(text.upper()):
             key = match.group(1)
             proj = key.split("-", 1)[0]
@@ -112,19 +113,23 @@ def extract_jira_key(texts: list[str], blocklist: set[str] | None = None) -> tup
     return "", "UNLINKED"
 
 
-def read_repo_domain_file(cwd: str) -> str:
+def read_repo_domain_file(cwd: str) -> tuple[str, str]:
+    """Read `.agent-domain` file (`domain` or `domain/squad`)."""
     git_root = find_git_root(cwd)
     if not git_root:
-        return ""
+        return "", ""
     domain_file = git_root / ".agent-domain"
     if domain_file.exists():
         try:
-            val = domain_file.read_text(encoding="utf-8").strip().splitlines()[0].strip()
+            val = domain_file.read_text(encoding="utf-8").strip().splitlines()[0].strip().lower()
+            if "/" in val:
+                d, s = val.split("/", 1)
+                return d.strip(), s.strip()
             if val:
-                return val.lower()
+                return val, ""
         except Exception:
             pass
-    return ""
+    return "", ""
 
 
 def parse_resource_attr_map(raw: str) -> dict[str, str]:
@@ -140,30 +145,37 @@ def parse_resource_attr_map(raw: str) -> dict[str, str]:
     return out
 
 
+def match_keyword(text: str, mapping: dict[str, str]) -> str:
+    low = (text or "").lower()
+    if not low:
+        return ""
+    if low in mapping:
+        return mapping[low]
+    tokens = set(re.split(r"[^a-z0-9]+", low))
+    for k, v in mapping.items():
+        if k in tokens:
+            return v
+    return ""
+
+
 def resolve_context(
     cwd: str = "",
     cfg: dict[str, str] | None = None,
     explicit_domain: str = "",
+    explicit_squad: str = "",
     explicit_jira_key: str = "",
     git_branch: str = "",
     extra_texts: list[str] | None = None,
     include_commits: bool = False,
 ) -> dict[str, str]:
-    """Resolve Domain & Jira context.
-
-    Returns:
-      {
-        "domain": "<domain>",
-        "jira_key": "<PAY-1234 or ''>",
-        "jira_project": "<PAY or UNLINKED>",
-        "git_branch": "<branch or ''>",
-        "workspace": "<dir name>",
-      }
-    """
+    """Resolve Domain, Squad & Jira context."""
     domains_cfg = load_domains_config()
     blocklist = set(domains_cfg.get("jira_key_blocklist") or DEFAULT_BLOCKLIST)
-    proj_map = {k.upper(): v for k, v in (domains_cfg.get("jira_project_to_domain") or {}).items()}
-    ws_map = {k.lower(): v for k, v in (domains_cfg.get("workspace_to_domain") or {}).items()}
+    squad_to_dom = {k.lower(): v.lower() for k, v in (domains_cfg.get("squad_to_domain") or {}).items()}
+    proj_to_dom = {k.upper(): v.lower() for k, v in (domains_cfg.get("jira_project_to_domain") or {}).items()}
+    proj_to_sq = {k.upper(): v.lower() for k, v in (domains_cfg.get("jira_project_to_squad") or {}).items()}
+    ws_to_sq = {k.lower(): v.lower() for k, v in (domains_cfg.get("workspace_to_squad") or {}).items()}
+    ws_to_dom = {k.lower(): v.lower() for k, v in (domains_cfg.get("workspace_to_domain") or {}).items()}
 
     branch = (
         git_branch
@@ -190,22 +202,35 @@ def resolve_context(
 
     res_attrs = parse_resource_attr_map((cfg or {}).get("OTEL_RESOURCE_ATTRIBUTES", ""))
     workspace = Path(cwd).name if cwd else ""
-    repo_domain = read_repo_domain_file(cwd)
+    repo_domain, repo_squad = read_repo_domain_file(cwd)
+
+    squad_names = {k: k for k in squad_to_dom}
+    squad = (
+        explicit_squad.lower()
+        or os.environ.get("SQUAD_ID", "").lower()
+        or repo_squad
+        or proj_to_sq.get(jira_project, "")
+        or match_keyword(workspace, ws_to_sq)
+        or match_keyword(branch, squad_names)
+        or res_attrs.get("squad", "").lower()
+        or (res_attrs.get("team.id", "").lower() if res_attrs.get("team.id", "").lower() in squad_to_dom else "")
+        or domains_cfg.get("default_squad", "onboarding")
+    )
 
     domain = (
-        explicit_domain
-        or os.environ.get("DOMAIN_ID", "")
+        explicit_domain.lower()
+        or os.environ.get("DOMAIN_ID", "").lower()
         or repo_domain
-        or proj_map.get(jira_project, "")
-        or ws_map.get(workspace.lower(), "")
-        or res_attrs.get("domain", "")
-        or res_attrs.get("team.id", "")
-        or os.environ.get("TEAM_ID", "")
-        or domains_cfg.get("default_domain", "platform")
+        or squad_to_dom.get(squad, "")
+        or proj_to_dom.get(jira_project, "")
+        or match_keyword(workspace, ws_to_dom)
+        or res_attrs.get("domain", "").lower()
+        or domains_cfg.get("default_domain", "obd")
     )
 
     return {
         "domain": domain,
+        "squad": squad,
         "jira_key": jira_key,
         "jira_project": jira_project,
         "git_branch": branch,

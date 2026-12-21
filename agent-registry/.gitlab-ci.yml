@@ -32,4 +32,5 @@ agent_mr_evaluation:
       PR_BODY="${CI_MERGE_REQUEST_DESCRIPTION:-}" \
       GIT_BRANCH="${CI_MERGE_REQUEST_SOURCE_BRANCH_NAME:-}" \
       DOMAIN_ID="${DOMAIN_ID:-}" \
+      SQUAD_ID="${SQUAD_ID:-}" \
       python3 scripts/mr_eval.py $FLAGS

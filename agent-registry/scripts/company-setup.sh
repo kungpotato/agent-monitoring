@@ -21,8 +21,9 @@ REGISTRY_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 USER_EMAIL=""
 USER_NAME=""
 USER_ID="$(whoami)"
-TEAM_ID="platform"
+TEAM_ID=""
 DOMAIN_ID=""
+SQUAD_ID=""
 DEPARTMENT="engineering"
 COST_CENTER="eng-observability"
 ORGANIZATION="kungpotato"
@@ -40,6 +41,7 @@ while [[ $# -gt 0 ]]; do
     --user-id) USER_ID="$2"; shift 2 ;;
     --team) TEAM_ID="$2"; shift 2 ;;
     --domain) DOMAIN_ID="$2"; shift 2 ;;
+    --squad) SQUAD_ID="$2"; shift 2 ;;
     --department) DEPARTMENT="$2"; shift 2 ;;
     --cost-center) COST_CENTER="$2"; shift 2 ;;
     --org) ORGANIZATION="$2"; shift 2 ;;
@@ -67,11 +69,22 @@ if [[ -z "$USER_EMAIL" ]]; then
   echo "ERROR: --email is required (or set git config --global user.email)." >&2
   exit 1
 fi
+if [[ -z "$SQUAD_ID" ]]; then
+  SQUAD_ID="${TEAM_ID:-onboarding}"
+fi
 if [[ -z "$DOMAIN_ID" ]]; then
-  DOMAIN_ID="${TEAM_ID}"
+  case "$SQUAD_ID" in
+    kyc|onboarding) DOMAIN_ID="obd" ;;
+    inno|trade) DOMAIN_ID="tsl" ;;
+    fiat|crypto) DOMAIN_ID="cws" ;;
+    *) DOMAIN_ID="obd" ;;
+  esac
+fi
+if [[ -z "$TEAM_ID" ]]; then
+  TEAM_ID="${SQUAD_ID}"
 fi
 
-RESOURCE_ATTRS="user.id=${USER_ID},user.email=${USER_EMAIL},user.name=${USER_NAME},department=${DEPARTMENT},domain=${DOMAIN_ID},team.id=${TEAM_ID},cost_center=${COST_CENTER},organization=${ORGANIZATION},location=${LOCATION},role=${ROLE}"
+RESOURCE_ATTRS="user.id=${USER_ID},user.email=${USER_EMAIL},user.name=${USER_NAME},department=${DEPARTMENT},domain=${DOMAIN_ID},squad=${SQUAD_ID},team.id=${TEAM_ID},cost_center=${COST_CENTER},organization=${ORGANIZATION},location=${LOCATION},role=${ROLE}"
 
 echo "==> 1/5 Writing ~/.gemini/config/scripts/.env.otel (chmod 600)"
 mkdir -p "${HOME}/.gemini/config/scripts"

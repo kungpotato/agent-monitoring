@@ -62,8 +62,9 @@ jobs:
           PR_BODY: ${{ github.event.pull_request.body }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           GIT_BRANCH: ${{ github.head_ref }}
-          TEAM_ID: ${{ vars.TEAM_ID || 'platform' }}
+          TEAM_ID: ${{ vars.TEAM_ID || 'onboarding' }}
           DOMAIN_ID: ${{ vars.DOMAIN_ID || '' }}
+          SQUAD_ID: ${{ vars.SQUAD_ID || '' }}
           SKILL_VERSION: ${{ vars.SKILL_VERSION || '1.0.0' }}
           CODING_AGENT: ${{ contains(github.event.pull_request.body, 'Claude') && 'claude-code' || (contains(github.event.pull_request.body, 'Antigravity') && 'antigravity' || (contains(github.event.pull_request.body, 'Codex') && 'codex' || 'human-or-unknown')) }}
         run: |

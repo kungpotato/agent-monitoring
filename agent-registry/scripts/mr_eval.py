@@ -105,6 +105,7 @@ def push_to_otlp(
     agent: str,
     team: str,
     domain: str,
+    squad: str,
     jira_key: str,
     jira_project: str,
 ) -> int:
@@ -128,6 +129,7 @@ def push_to_otlp(
                         {"key": "user.id", "value": {"stringValue": author}},
                         {"key": "team.id", "value": {"stringValue": team}},
                         {"key": "domain", "value": {"stringValue": domain}},
+                        {"key": "squad", "value": {"stringValue": squad}},
                         {"key": "jira.project", "value": {"stringValue": jira_project}},
                         {"key": "jira.key", "value": {"stringValue": jira_key or "UNLINKED"}},
                         {"key": "agent.client", "value": {"stringValue": agent}},
@@ -172,7 +174,8 @@ def main() -> int:
     ap.add_argument("--cycle-time-hours", type=float, default=None, help="Jira/branch cycle time in hours (auto-estimated if omitted)")
     ap.add_argument("--jira-key", default=os.environ.get("JIRA_ISSUE_KEY", ""), help="Explicit Jira issue key (auto-extracted from branch/commits/PR if omitted)")
     ap.add_argument("--jira-reopened", action="store_true", help="Flag if this Jira ticket was reopened by QA")
-    ap.add_argument("--domain", default=os.environ.get("DOMAIN_ID", ""), help="Tech Domain (auto-mapped from Jira project/workspace if omitted)")
+    ap.add_argument("--domain", default=os.environ.get("DOMAIN_ID", ""), help="Tech Domain (obd, tsl, cws)")
+    ap.add_argument("--squad", default=os.environ.get("SQUAD_ID", ""), help="Squad (kyc, onboarding, inno, trade, fiat, crypto)")
     ap.add_argument("--branch", default=os.environ.get("GIT_BRANCH", ""), help="Git branch name (auto-detected if omitted)")
     ap.add_argument("--skill-mode", choices=["approved_skill", "unapproved_skill", "no_skill"], default=os.environ.get("SKILL_MODE", "approved_skill"))
     ap.add_argument("--skill-version", default=os.environ.get("SKILL_VERSION", "1.0.0"), help="Skill registry version used for this MR")
@@ -189,12 +192,14 @@ def main() -> int:
     ctx = resolve_context(
         cwd=os.getcwd(),
         explicit_domain=args.domain,
+        explicit_squad=args.squad,
         explicit_jira_key=args.jira_key,
         git_branch=args.branch,
         extra_texts=[args.pr_title, args.pr_body],
         include_commits=True,
     )
     domain = ctx["domain"]
+    squad = ctx["squad"]
     jira_key = ctx["jira_key"]
     jira_project = ctx["jira_project"]
     cycle_hours = args.cycle_time_hours if args.cycle_time_hours is not None else estimate_branch_cycle_hours(args.base_ref)
@@ -219,6 +224,7 @@ def main() -> int:
     base_attrs = {
         "agent": args.agent,
         "domain": domain,
+        "squad": squad,
         "jira.project": jira_project,
         "skill.mode": args.skill_mode,
         "skill.version": args.skill_version,
@@ -254,6 +260,7 @@ def main() -> int:
 
     result = {
         "domain": domain,
+        "squad": squad,
         "jira_key": jira_key,
         "jira_project": jira_project,
         "git_branch": ctx["git_branch"],
@@ -308,6 +315,7 @@ def main() -> int:
         args.agent,
         args.team,
         domain,
+        squad,
         jira_key,
         jira_project,
     )

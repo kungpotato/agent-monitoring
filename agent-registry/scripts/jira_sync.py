@@ -98,6 +98,7 @@ def parse_webhook_payload(data: dict) -> dict:
 def push_to_otlp(
     metrics: list[dict],
     domain: str,
+    squad: str,
     jira_key: str,
     jira_project: str,
     agent: str,
@@ -119,7 +120,8 @@ def push_to_otlp(
                     "attributes": [
                         {"key": "service.name", "value": {"stringValue": "jira-delivery-sync"}},
                         {"key": "domain", "value": {"stringValue": domain}},
-                        {"key": "team.id", "value": {"stringValue": domain}},
+                        {"key": "squad", "value": {"stringValue": squad}},
+                        {"key": "team.id", "value": {"stringValue": squad}},
                         {"key": "jira.project", "value": {"stringValue": jira_project}},
                         {"key": "jira.key", "value": {"stringValue": jira_key or "UNLINKED"}},
                         {"key": "agent.client", "value": {"stringValue": agent}},
@@ -157,6 +159,7 @@ def main() -> int:
     ap.add_argument("--from-webhook", action="store_true", help="Read Jira Automation Webhook JSON from stdin")
     ap.add_argument("--jira-key", default="")
     ap.add_argument("--domain", default="")
+    ap.add_argument("--squad", default="")
     ap.add_argument("--agent", default="claude-code")
     ap.add_argument("--skill-mode", choices=["approved_skill", "unapproved_skill", "no_skill"], default="approved_skill")
     ap.add_argument("--skill-version", default="1.0.0")
@@ -183,8 +186,9 @@ def main() -> int:
         if parsed["skill_mode"] != "no_skill":
             skill_mode = parsed["skill_mode"]
 
-    ctx = resolve_context(explicit_domain=args.domain, explicit_jira_key=jira_key)
+    ctx = resolve_context(explicit_domain=args.domain, explicit_squad=args.squad, explicit_jira_key=jira_key)
     domain = ctx["domain"]
+    squad = ctx["squad"]
     jira_key = ctx["jira_key"]
     jira_project = ctx["jira_project"]
 
@@ -196,6 +200,7 @@ def main() -> int:
 
     common = {
         "domain": domain,
+        "squad": squad,
         "jira.project": jira_project,
         "agent": args.agent,
         "skill.mode": skill_mode,
@@ -261,6 +266,7 @@ def main() -> int:
 
     summary = {
         "domain": domain,
+        "squad": squad,
         "jira_key": jira_key,
         "jira_project": jira_project,
         "agent": args.agent,
@@ -272,7 +278,7 @@ def main() -> int:
         "cost_usd": args.cost_usd,
     }
     print(json.dumps(summary, indent=2))
-    return push_to_otlp(metrics, domain, jira_key, jira_project, args.agent)
+    return push_to_otlp(metrics, domain, squad, jira_key, jira_project, args.agent)
 
 
 if __name__ == "__main__":

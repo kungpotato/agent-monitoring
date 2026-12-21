@@ -1,11 +1,11 @@
 {
   "uid": "ai-agent-command-center",
-  "title": "Engineering AI Agents — Executive Command Center (All Agents + Jira & Domain + Governance)",
-  "description": "Unified Grafana dashboard combining Coding Agent Insights (Claude Code, Codex, Antigravity) + 8 Executive KPIs + Jira & Domain Business Impact + Governance & Integrity",
-  "tags": ["ai-agents", "observability", "governance", "jira", "executive"],
+  "title": "Engineering AI Agents — Executive Command Center (OBD · TSL · CWS)",
+  "description": "Unified Grafana dashboard for Domains (obd, tsl, cws) & Squads (kyc, onboarding, inno, trade, fiat, crypto) — All Coding Agents + Jira & Delivery Impact + Governance",
+  "tags": ["ai-agents", "observability", "governance", "jira", "obd", "tsl", "cws"],
   "timezone": "browser",
   "schemaVersion": 40,
-  "version": 1,
+  "version": 2,
   "refresh": "10s",
   "time": { "from": "now-15m", "to": "now" },
   "editable": true,
@@ -26,11 +26,24 @@
         "sort": 1
       },
       {
+        "name": "squad",
+        "label": "Squad",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "prometheus-ai-obs" },
+        "query": "label_values({domain=~\"$domain\"}, squad)",
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "current": { "text": "All", "value": ["$__all"] },
+        "refresh": 2,
+        "sort": 1
+      },
+      {
         "name": "jira_project",
         "label": "Jira Project",
         "type": "query",
         "datasource": { "type": "prometheus", "uid": "prometheus-ai-obs" },
-        "query": "label_values(jira_project)",
+        "query": "label_values({domain=~\"$domain\", squad=~\"$squad\"}, jira_project)",
         "includeAll": true,
         "multi": true,
         "allValue": ".*",
@@ -70,7 +83,7 @@
     {
       "id": 100,
       "type": "row",
-      "title": "1. Executive Summary — Adoption, Quality, Speed & Cost",
+      "title": "1. Executive Summary — Adoption, Quality, Speed & Cost (OBD · TSL · CWS)",
       "gridPos": { "x": 0, "y": 0, "w": 24, "h": 1 },
       "collapsed": false
     },
@@ -85,7 +98,7 @@
         {
           "refId": "A",
           "instant": true,
-          "expr": "count(count by (user_email) ({__name__=~\"antigravity_session_count|claude_code_session_count|codex_session_count\", domain=~\"$domain\"}))"
+          "expr": "count(count by (user_email) ({__name__=~\"antigravity_session_count|claude_code_session_count|codex_session_count\", domain=~\"$domain\", squad=~\"$squad\"}))"
         }
       ],
       "fieldConfig": {
@@ -108,14 +121,14 @@
       "id": 2,
       "type": "stat",
       "title": "Task Success Rate",
-      "description": "% of Agent tasks & MRs passing quality/acceptance gates",
+      "description": "% of Agent MRs passing quality/acceptance gates",
       "gridPos": { "x": 4, "y": 1, "w": 4, "h": 4 },
       "datasource": { "type": "prometheus", "uid": "prometheus-ai-obs" },
       "targets": [
         {
           "refId": "A",
           "instant": true,
-          "expr": "100 * sum(agent_eval_mr_count{status=\"passed\", domain=~\"$domain\", jira_project=~\"$jira_project\", agent=~\"$agent\"}) / clamp_min(sum(agent_eval_mr_count{domain=~\"$domain\", jira_project=~\"$jira_project\", agent=~\"$agent\"}), 1)"
+          "expr": "100 * sum(agent_eval_mr_count{status=\"passed\", domain=~\"$domain\", squad=~\"$squad\", jira_project=~\"$jira_project\", agent=~\"$agent\"}) / clamp_min(sum(agent_eval_mr_count{domain=~\"$domain\", squad=~\"$squad\", jira_project=~\"$jira_project\", agent=~\"$agent\"}), 1)"
         }
       ],
       "fieldConfig": {
@@ -146,7 +159,7 @@
         {
           "refId": "A",
           "instant": true,
-          "expr": "avg(agent_kpi_jira_cycle_time_hours{domain=~\"$domain\", jira_project=~\"$jira_project\", agent=~\"$agent\"})"
+          "expr": "avg(agent_kpi_jira_cycle_time_hours{domain=~\"$domain\", squad=~\"$squad\", jira_project=~\"$jira_project\", agent=~\"$agent\"})"
         }
       ],
       "fieldConfig": {
@@ -177,7 +190,7 @@
         {
           "refId": "A",
           "instant": true,
-          "expr": "avg(agent_kpi_jira_ticket_cost_usd{domain=~\"$domain\", jira_project=~\"$jira_project\", agent=~\"$agent\"})"
+          "expr": "avg(agent_kpi_jira_ticket_cost_usd{domain=~\"$domain\", squad=~\"$squad\", jira_project=~\"$jira_project\", agent=~\"$agent\"})"
         }
       ],
       "fieldConfig": {
@@ -208,7 +221,7 @@
         {
           "refId": "A",
           "instant": true,
-          "expr": "100 * sum(agent_kpi_jira_reopen_count{status=\"reopened\", domain=~\"$domain\", jira_project=~\"$jira_project\", agent=~\"$agent\"}) / clamp_min(sum(agent_kpi_jira_reopen_count{domain=~\"$domain\", jira_project=~\"$jira_project\", agent=~\"$agent\"}), 1)"
+          "expr": "100 * sum(agent_kpi_jira_reopen_count{status=\"reopened\", domain=~\"$domain\", squad=~\"$squad\", jira_project=~\"$jira_project\", agent=~\"$agent\"}) / clamp_min(sum(agent_kpi_jira_reopen_count{domain=~\"$domain\", squad=~\"$squad\", jira_project=~\"$jira_project\", agent=~\"$agent\"}), 1)"
         }
       ],
       "fieldConfig": {
@@ -232,14 +245,14 @@
       "id": 6,
       "type": "stat",
       "title": "Total AI Spend (USD)",
-      "description": "Cumulative model token cost across all Coding Agents",
+      "description": "Cumulative model token cost across selected Domains & Squads",
       "gridPos": { "x": 20, "y": 1, "w": 4, "h": 4 },
       "datasource": { "type": "prometheus", "uid": "prometheus-ai-obs" },
       "targets": [
         {
           "refId": "A",
           "instant": true,
-          "expr": "sum(claude_code_cost_usage{domain=~\"$domain\"}) or vector(0)"
+          "expr": "sum(claude_code_cost_usage{domain=~\"$domain\", squad=~\"$squad\"}) or vector(0)"
         }
       ],
       "fieldConfig": {
@@ -260,21 +273,21 @@
     {
       "id": 200,
       "type": "row",
-      "title": "2. Jira & Domain Business Impact (Cycle Time · Cost/Ticket · QA Reopen · Skill Version Impact)",
+      "title": "2. Jira & Domain / Squad Business Impact (Cycle Time · Cost/Ticket · QA Reopen · Skill Version Impact)",
       "gridPos": { "x": 0, "y": 5, "w": 24, "h": 1 },
       "collapsed": false
     },
     {
       "id": 7,
       "type": "bargauge",
-      "title": "Jira Cycle Time (Hours): Approved Skill vs No Skill by Domain",
+      "title": "Jira Cycle Time (Hours): Approved Skill vs No Skill (Domain / Squad)",
       "gridPos": { "x": 0, "y": 6, "w": 6, "h": 7 },
       "datasource": { "type": "prometheus", "uid": "prometheus-ai-obs" },
       "targets": [
         {
           "refId": "A",
-          "legendFormat": "{{domain}} · {{skill_mode}}",
-          "expr": "avg by (domain, skill_mode) (agent_kpi_jira_cycle_time_hours{domain=~\"$domain\", jira_project=~\"$jira_project\", agent=~\"$agent\"})"
+          "legendFormat": "{{domain}}/{{squad}} · {{skill_mode}}",
+          "expr": "avg by (domain, squad, skill_mode) (agent_kpi_jira_cycle_time_hours{domain=~\"$domain\", squad=~\"$squad\", jira_project=~\"$jira_project\", agent=~\"$agent\"})"
         }
       ],
       "fieldConfig": {
@@ -296,14 +309,14 @@
     {
       "id": 8,
       "type": "bargauge",
-      "title": "Cost per Jira Ticket by Domain & Project (USD)",
+      "title": "Cost per Jira Ticket by Domain / Squad (USD)",
       "gridPos": { "x": 6, "y": 6, "w": 6, "h": 7 },
       "datasource": { "type": "prometheus", "uid": "prometheus-ai-obs" },
       "targets": [
         {
           "refId": "A",
-          "legendFormat": "{{domain}} ({{jira_project}})",
-          "expr": "avg by (domain, jira_project) (agent_kpi_jira_ticket_cost_usd{domain=~\"$domain\", jira_project=~\"$jira_project\", agent=~\"$agent\"})"
+          "legendFormat": "{{domain}}/{{squad}} ({{jira_project}})",
+          "expr": "avg by (domain, squad, jira_project) (agent_kpi_jira_ticket_cost_usd{domain=~\"$domain\", squad=~\"$squad\", jira_project=~\"$jira_project\", agent=~\"$agent\"})"
         }
       ],
       "fieldConfig": {
@@ -325,14 +338,14 @@
     {
       "id": 9,
       "type": "bargauge",
-      "title": "QA Reopen Rate (%) by Domain (AI-Assisted vs Baseline)",
+      "title": "QA Reopen Rate (%) by Domain / Squad",
       "gridPos": { "x": 12, "y": 6, "w": 6, "h": 7 },
       "datasource": { "type": "prometheus", "uid": "prometheus-ai-obs" },
       "targets": [
         {
           "refId": "A",
-          "legendFormat": "{{domain}} (ai={{ai_assisted}})",
-          "expr": "100 * (sum by (domain, ai_assisted) (agent_kpi_jira_reopen_count{status=\"reopened\", domain=~\"$domain\", jira_project=~\"$jira_project\"}) or 0 * sum by (domain, ai_assisted) (agent_kpi_jira_reopen_count{domain=~\"$domain\", jira_project=~\"$jira_project\"})) / clamp_min(sum by (domain, ai_assisted) (agent_kpi_jira_reopen_count{domain=~\"$domain\", jira_project=~\"$jira_project\"}), 1)"
+          "legendFormat": "{{domain}}/{{squad}} (ai={{ai_assisted}})",
+          "expr": "100 * (sum by (domain, squad, ai_assisted) (agent_kpi_jira_reopen_count{status=\"reopened\", domain=~\"$domain\", squad=~\"$squad\", jira_project=~\"$jira_project\"}) or 0 * sum by (domain, squad, ai_assisted) (agent_kpi_jira_reopen_count{domain=~\"$domain\", squad=~\"$squad\", jira_project=~\"$jira_project\"})) / clamp_min(sum by (domain, squad, ai_assisted) (agent_kpi_jira_reopen_count{domain=~\"$domain\", squad=~\"$squad\", jira_project=~\"$jira_project\"}), 1)"
         }
       ],
       "fieldConfig": {
@@ -362,13 +375,13 @@
       "targets": [
         {
           "refId": "A",
-          "legendFormat": "Rework · {{domain}} v{{skill_version}}",
-          "expr": "100 * (sum by (domain, skill_version) (agent_eval_mr_rework_count{status=\"rework\", domain=~\"$domain\", skill_version=~\"$skill_version\"}) or 0 * sum by (domain, skill_version) (agent_eval_mr_rework_count{domain=~\"$domain\", skill_version=~\"$skill_version\"})) / clamp_min(sum by (domain, skill_version) (agent_eval_mr_rework_count{domain=~\"$domain\", skill_version=~\"$skill_version\"}), 1)"
+          "legendFormat": "Rework · {{domain}}/{{squad}} v{{skill_version}}",
+          "expr": "100 * (sum by (domain, squad, skill_version) (agent_eval_mr_rework_count{status=\"rework\", domain=~\"$domain\", squad=~\"$squad\", skill_version=~\"$skill_version\"}) or 0 * sum by (domain, squad, skill_version) (agent_eval_mr_rework_count{domain=~\"$domain\", squad=~\"$squad\", skill_version=~\"$skill_version\"})) / clamp_min(sum by (domain, squad, skill_version) (agent_eval_mr_rework_count{domain=~\"$domain\", squad=~\"$squad\", skill_version=~\"$skill_version\"}), 1)"
         },
         {
           "refId": "B",
-          "legendFormat": "Defect · {{domain}} v{{skill_version}}",
-          "expr": "100 * (sum by (domain, skill_version) (agent_eval_mr_defect_count{status=\"defect\", domain=~\"$domain\", skill_version=~\"$skill_version\"}) or 0 * sum by (domain, skill_version) (agent_eval_mr_defect_count{domain=~\"$domain\", skill_version=~\"$skill_version\"})) / clamp_min(sum by (domain, skill_version) (agent_eval_mr_defect_count{domain=~\"$domain\", skill_version=~\"$skill_version\"}), 1)"
+          "legendFormat": "Defect · {{domain}}/{{squad}} v{{skill_version}}",
+          "expr": "100 * (sum by (domain, squad, skill_version) (agent_eval_mr_defect_count{status=\"defect\", domain=~\"$domain\", squad=~\"$squad\", skill_version=~\"$skill_version\"}) or 0 * sum by (domain, squad, skill_version) (agent_eval_mr_defect_count{domain=~\"$domain\", squad=~\"$squad\", skill_version=~\"$skill_version\"})) / clamp_min(sum by (domain, squad, skill_version) (agent_eval_mr_defect_count{domain=~\"$domain\", squad=~\"$squad\", skill_version=~\"$skill_version\"}), 1)"
         }
       ],
       "fieldConfig": {
@@ -392,7 +405,7 @@
     {
       "id": 300,
       "type": "row",
-      "title": "3. Coding Agent Insights — Token Usage, Cost by Domain, Agent & Skill Adoption",
+      "title": "3. Coding Agent Insights — Token Usage, Cost by Squad, Agent & Skill Adoption",
       "gridPos": { "x": 0, "y": 13, "w": 24, "h": 1 },
       "collapsed": false
     },
@@ -406,7 +419,7 @@
         {
           "refId": "A",
           "legendFormat": "{{model}} ({{type}})",
-          "expr": "sum by (model, type) (claude_code_token_usage{domain=~\"$domain\"})"
+          "expr": "sum by (model, type) (claude_code_token_usage{domain=~\"$domain\", squad=~\"$squad\"})"
         }
       ],
       "fieldConfig": {
@@ -419,14 +432,14 @@
     {
       "id": 12,
       "type": "bargauge",
-      "title": "AI Token Spend (USD) by Domain & Developer",
+      "title": "AI Token Spend (USD) by Domain / Squad & Developer",
       "gridPos": { "x": 6, "y": 14, "w": 6, "h": 7 },
       "datasource": { "type": "prometheus", "uid": "prometheus-ai-obs" },
       "targets": [
         {
           "refId": "A",
-          "legendFormat": "{{domain}} · {{user_email}}",
-          "expr": "sum by (domain, user_email) (claude_code_cost_usage{domain=~\"$domain\"})"
+          "legendFormat": "{{domain}}/{{squad}} · {{user_email}}",
+          "expr": "sum by (domain, squad, user_email) (claude_code_cost_usage{domain=~\"$domain\", squad=~\"$squad\"})"
         }
       ],
       "fieldConfig": {
@@ -447,14 +460,14 @@
     {
       "id": 13,
       "type": "bargauge",
-      "title": "Agent Adoption — Sessions by Domain & Agent",
+      "title": "Agent Adoption — Sessions by Domain / Squad & Agent",
       "gridPos": { "x": 12, "y": 14, "w": 6, "h": 7 },
       "datasource": { "type": "prometheus", "uid": "prometheus-ai-obs" },
       "targets": [
         {
           "refId": "A",
-          "legendFormat": "{{domain}} · {{__name__}}",
-          "expr": "sum by (domain, __name__) ({__name__=~\"antigravity_session_count|claude_code_session_count|codex_session_count\", domain=~\"$domain\"})"
+          "legendFormat": "{{domain}}/{{squad}} · {{agent}}",
+          "expr": "sum by (domain, squad, agent) ({__name__=~\"antigravity_session_count|claude_code_session_count|codex_session_count\", domain=~\"$domain\", squad=~\"$squad\"})"
         }
       ],
       "fieldConfig": {
@@ -472,14 +485,14 @@
     {
       "id": 14,
       "type": "bargauge",
-      "title": "Actual Skill Adoption (Top Skills Used Across Domains)",
+      "title": "Actual Skill Adoption (Top Skills Used by Squad)",
       "gridPos": { "x": 18, "y": 14, "w": 6, "h": 7 },
       "datasource": { "type": "prometheus", "uid": "prometheus-ai-obs" },
       "targets": [
         {
           "refId": "A",
-          "legendFormat": "{{skill_name}} ({{domain}} · {{skill_status}})",
-          "expr": "sum by (skill_name, domain, skill_status) (agent_kpi_skill_usage_count{domain=~\"$domain\", agent=~\"$agent\"})"
+          "legendFormat": "{{skill_name}} ({{domain}}/{{squad}} · {{skill_status}})",
+          "expr": "sum by (skill_name, domain, squad, skill_status) (agent_kpi_skill_usage_count{domain=~\"$domain\", squad=~\"$squad\", agent=~\"$agent\"})"
         }
       ],
       "fieldConfig": {
@@ -510,13 +523,13 @@
       "targets": [
         {
           "refId": "A",
-          "legendFormat": "Loop: {{tool_name}} ({{loop_type}})",
-          "expr": "sum by (tool_name, loop_type) (agent_governance_loop_count{domain=~\"$domain\", agent=~\"$agent\"})"
+          "legendFormat": "Loop: {{domain}}/{{squad}} · {{tool_name}}",
+          "expr": "sum by (domain, squad, tool_name) (agent_governance_loop_count{domain=~\"$domain\", squad=~\"$squad\", agent=~\"$agent\"})"
         },
         {
           "refId": "B",
-          "legendFormat": "Human: {{reason}}",
-          "expr": "sum by (reason) (agent_kpi_human_intervention_count{domain=~\"$domain\", agent=~\"$agent\"})"
+          "legendFormat": "Human: {{domain}}/{{squad}} · {{reason}}",
+          "expr": "sum by (domain, squad, reason) (agent_kpi_human_intervention_count{domain=~\"$domain\", squad=~\"$squad\", agent=~\"$agent\"})"
         }
       ],
       "fieldConfig": {
@@ -535,8 +548,8 @@
       "targets": [
         {
           "refId": "A",
-          "legendFormat": "[{{category}}] {{rule}} ({{domain}})",
-          "expr": "sum by (category, rule, domain) (agent_governance_violation_count{domain=~\"$domain\", agent=~\"$agent\"})"
+          "legendFormat": "[{{category}}] {{rule}} ({{domain}}/{{squad}})",
+          "expr": "sum by (category, rule, domain, squad) (agent_governance_violation_count{domain=~\"$domain\", squad=~\"$squad\", agent=~\"$agent\"})"
         }
       ],
       "fieldConfig": {
@@ -564,12 +577,12 @@
         {
           "refId": "A",
           "legendFormat": "Skills: {{status}}",
-          "expr": "sum by (status) (agent_governance_inventory_skills{domain=~\"$domain\"})"
+          "expr": "sum by (status) (agent_governance_inventory_skills{domain=~\"$domain\", squad=~\"$squad\"})"
         },
         {
           "refId": "B",
           "legendFormat": "MCPs: {{status}}",
-          "expr": "sum by (status) (agent_governance_inventory_mcps{domain=~\"$domain\"})"
+          "expr": "sum by (status) (agent_governance_inventory_mcps{domain=~\"$domain\", squad=~\"$squad\"})"
         }
       ],
       "options": { "pieType": "donut", "legend": { "displayMode": "table", "placement": "right", "values": ["value", "percent"] } }
@@ -583,13 +596,13 @@
       "targets": [
         {
           "refId": "A",
-          "legendFormat": "Failure: {{failure_class}} ({{tool_name}})",
-          "expr": "sum by (failure_class, tool_name) (agent_governance_failure_count{domain=~\"$domain\", agent=~\"$agent\"})"
+          "legendFormat": "Failure: {{failure_class}} ({{domain}}/{{squad}})",
+          "expr": "sum by (failure_class, domain, squad) (agent_governance_failure_count{domain=~\"$domain\", squad=~\"$squad\", agent=~\"$agent\"})"
         },
         {
           "refId": "B",
-          "legendFormat": "MR Score: {{domain}} ({{agent}})",
-          "expr": "avg by (domain, agent) (agent_eval_mr_score{domain=~\"$domain\", agent=~\"$agent\"})"
+          "legendFormat": "MR Score: {{domain}}/{{squad}} ({{agent}})",
+          "expr": "avg by (domain, squad, agent) (agent_eval_mr_score{domain=~\"$domain\", squad=~\"$squad\", agent=~\"$agent\"})"
         }
       ],
       "fieldConfig": {
