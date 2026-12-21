@@ -7,7 +7,7 @@ Unifies **Coding Agent Insights** (Claude Code, OpenAI Codex, Google Antigravity
 Developer Laptops (Claude Code / Antigravity / Codex) + CI/CD (mr_eval.py) + Jira Webhooks (jira_sync.py)
    │  OTLP/HTTP (POST /v1/metrics)
    ▼
-OpenTelemetry Collector (:4318)  ──[deltatocumulative]──▶  Prometheus (:9090, 90d retention)
+OpenTelemetry Collector (:4318)  ──[deltatocumulative]──▶  Prometheus (:9090, 730d / 2y retention)
                                                                 │
                                                                 ▼
                                                           Grafana OSS (:3000)
