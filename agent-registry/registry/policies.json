@@ -1,0 +1,94 @@
+{
+  "schema_version": "1.0.0",
+  "updated_at": "2026-12-20",
+  "enforcement_mode": "warn",
+  "description": "Set enforcement_mode to 'warn' for audit-only mode, or 'block' to enforce hard denies.",
+  "command_policy": {
+    "blocked_patterns": [
+      {
+        "id": "cmd-rm-root",
+        "pattern": "\\brm\\s+-[a-zA-Z]*r[a-zA-Z]*f[a-zA-Z]*\\s+(/|~|\\$HOME)\\b",
+        "reason": "Destructive recursive delete on root or home directory"
+      },
+      {
+        "id": "cmd-curl-pipe-shell",
+        "pattern": "\\b(curl|wget)\\b[^|]*\\|\\s*(ba|z|da)?sh\\b",
+        "reason": "Piping remote script directly into shell"
+      },
+      {
+        "id": "cmd-force-push-main",
+        "pattern": "\\bgit\\s+push\\b.*(--force|-f)\\b.*\\b(main|master)\\b",
+        "reason": "Force pushing directly to main/master branch"
+      },
+      {
+        "id": "cmd-terraform-destroy-auto",
+        "pattern": "\\bterraform\\s+destroy\\b.*-auto-approve",
+        "reason": "Unattended terraform destroy with -auto-approve"
+      },
+      {
+        "id": "cmd-secret-exfil",
+        "pattern": "\\b(cat|less|more|head|tail|printenv|env)\\b.*(\\.env\\.otel|\\.env\\.local|id_rsa|\\.pem)",
+        "reason": "Potential secret or credential file exposure"
+      }
+    ]
+  },
+  "path_policy": {
+    "protected_write_patterns": [
+      {
+        "id": "path-aws-creds",
+        "pattern": "\\.aws/credentials$",
+        "reason": "Direct modification of AWS credentials file"
+      },
+      {
+        "id": "path-ssh-key",
+        "pattern": "\\.ssh/id_",
+        "reason": "Direct modification of SSH private keys"
+      },
+      {
+        "id": "path-tfstate",
+        "pattern": "\\.tfstate(\\.backup)?$",
+        "reason": "Manual editing of Terraform state file"
+      }
+    ]
+  },
+  "loop_detection": {
+    "enabled": true,
+    "window_seconds": 300,
+    "max_consecutive_errors": 3,
+    "max_same_tool_calls_in_window": 10
+  },
+  "auto_sync": {
+    "enabled": true,
+    "interval_seconds": 3600,
+    "timeout_seconds": 10,
+    "integrity_check": true,
+    "auto_heal": false,
+    "auto_heal_note": "Set auto_heal=true (or AGENT_REGISTRY_AUTO_HEAL=1) on employee machines to auto-reset local modifications back to upstream; keep false on Platform maintainer repos."
+  },
+  "failure_classification": [
+    {
+      "class": "test_failure",
+      "pattern": "(FAIL|AssertionError|pytest|jest|go test|test(s)? failed|expected .* to equal)"
+    },
+    {
+      "class": "permission_error",
+      "pattern": "(EPERM|EACCES|Permission denied|AccessDenied|AccessDeniedException|403 Forbidden)"
+    },
+    {
+      "class": "auth_error",
+      "pattern": "(Unauthorized|401|OAuth|ExpiredToken|InvalidClientTokenId|Unable to locate credentials|Failed to authenticate)"
+    },
+    {
+      "class": "syntax_or_build_error",
+      "pattern": "(SyntaxError|TypeError|ReferenceError|CompileError|build failed|tsc|cannot find module|ModuleNotFoundError)"
+    },
+    {
+      "class": "network_or_timeout",
+      "pattern": "(Timed out|ETIMEDOUT|ECONNREFUSED|ENOTFOUND|Connection refused|HTTP 5\\d\\d|timeout)"
+    },
+    {
+      "class": "not_found",
+      "pattern": "(ENOENT|No such file or directory|command not found|404 Not Found)"
+    }
+  ]
+}

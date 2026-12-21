@@ -1,0 +1,43 @@
+{
+  "schema_version": "1.0.0",
+  "default_domain": "platform",
+  "jira_project_to_domain": {
+    "PLAT": "platform",
+    "ENG": "platform",
+    "PAY": "payments",
+    "MOB": "mobile",
+    "CORE": "core-banking",
+    "THB": "stablecoin",
+    "SEC": "security",
+    "DATA": "data-platform"
+  },
+  "workspace_to_domain": {
+    "workshop": "platform",
+    "thb_stable_coin": "stablecoin",
+    "agent-registry": "platform",
+    "grafana-stack": "platform",
+    "mobile-app": "mobile",
+    "payment-service": "payments"
+  },
+  "jira_key_blocklist": [
+    "UTF",
+    "SHA",
+    "MD",
+    "HTTP",
+    "HTTPS",
+    "SSL",
+    "TLS",
+    "AES",
+    "RSA",
+    "AWS",
+    "EC",
+    "ISO",
+    "RFC",
+    "CVE",
+    "WIP",
+    "PR",
+    "MR",
+    "ID",
+    "API"
+  ]
+}

@@ -1,0 +1,8 @@
+# OpenAI Codex OpenTelemetry configuration (Self-Hosted OTel Collector + Grafana Stack)
+# Install path: ~/.codex/config.toml (chmod 600)
+
+[otel]
+environment = "production"
+
+[otel.metrics_exporter]
+otlp-http = { endpoint = "__OTEL_ENDPOINT__", protocol = "binary" }

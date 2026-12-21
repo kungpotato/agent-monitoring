@@ -1,0 +1,73 @@
+name: Agent MR Quality & Acceptance Evaluation
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+jobs:
+  evaluate-mr:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Auto-detect & Run Linter
+        id: lint
+        continue-on-error: true
+        run: |
+          if [ -f package.json ] && jq -e '.scripts.lint' package.json >/dev/null 2>&1; then
+            npm ci && npm run lint
+          elif [ -f pyproject.toml ] || [ -f requirements.txt ]; then
+            pip install ruff && ruff check .
+          elif [ -f go.mod ]; then
+            go vet ./...
+          else
+            echo "No standard linter detected; skipping"
+          fi
+
+      - name: Auto-detect & Run Unit Tests
+        id: tests
+        continue-on-error: true
+        run: |
+          if [ -f package.json ] && jq -e '.scripts.test' package.json >/dev/null 2>&1; then
+            npm test
+          elif [ -f pyproject.toml ] || [ -f requirements.txt ]; then
+            pip install pytest && pytest
+          elif [ -f go.mod ]; then
+            go test ./...
+          else
+            echo "No standard test runner detected; skipping"
+          fi
+
+      - name: Run Static Security Scan (Semgrep)
+        id: security
+        continue-on-error: true
+        run: |
+          pip install semgrep >/dev/null 2>&1 || true
+          if command -v semgrep >/dev/null 2>&1; then
+            semgrep scan --config auto --json --output semgrep.json --quiet || true
+            COUNT=$(python3 -c 'import json; d=json.load(open("semgrep.json")); print(len(d.get("results", [])))' 2>/dev/null || echo 0)
+          else
+            COUNT=0
+          fi
+          echo "findings=${COUNT}" >> "$GITHUB_OUTPUT"
+
+      - name: Evaluate MR & Push Metrics to OTel / Grafana Stack
+        env:
+          OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: ${{ vars.OTEL_EXPORTER_OTLP_METRICS_ENDPOINT || 'http://localhost:4318/v1/metrics' }}
+          OTEL_METRICS_API_KEY: ${{ secrets.OTEL_METRICS_API_KEY }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GIT_BRANCH: ${{ github.head_ref }}
+          TEAM_ID: ${{ vars.TEAM_ID || 'platform' }}
+          DOMAIN_ID: ${{ vars.DOMAIN_ID || '' }}
+          SKILL_VERSION: ${{ vars.SKILL_VERSION || '1.0.0' }}
+          CODING_AGENT: ${{ contains(github.event.pull_request.body, 'Claude') && 'claude-code' || (contains(github.event.pull_request.body, 'Antigravity') && 'antigravity' || (contains(github.event.pull_request.body, 'Codex') && 'codex' || 'human-or-unknown')) }}
+        run: |
+          FLAGS="--base-ref origin/${{ github.base_ref }} --min-score 70 --security-findings ${{ steps.security.outputs.findings || 0 }}"
+          if [ "${{ steps.tests.outcome }}" = "success" ]; then FLAGS="$FLAGS --tests-passed"; fi
+          if [ "${{ steps.lint.outcome }}" = "success" ]; then FLAGS="$FLAGS --lint-passed"; fi
+          python3 scripts/mr_eval.py $FLAGS

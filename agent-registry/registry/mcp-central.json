@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0.0",
+  "updated_at": "2026-12-20",
+  "owner": "platform-engineering",
+  "description": "Company-approved central MCP server definitions distributed via scripts/company-setup.sh",
+  "mcpServers": {
+    "chrome-devtools": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "chrome-devtools-mcp@latest",
+        "--autoConnect"
+      ]
+    }
+  }
+}

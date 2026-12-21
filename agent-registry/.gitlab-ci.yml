@@ -1,0 +1,35 @@
+stages:
+  - quality
+  - evaluate
+
+variables:
+  OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: "http://otel-collector:4318/v1/metrics"
+  TEAM_ID: "platform"
+
+agent_mr_evaluation:
+  stage: evaluate
+  image: python:3.12-slim
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  script:
+    - git fetch origin "${CI_MERGE_REQUEST_TARGET_BRANCH_NAME}"
+    - LINT_OK=0; TEST_OK=0; SEC_COUNT=0
+    - |
+      if [ -f pyproject.toml ] || [ -f requirements.txt ]; then
+        pip install -q ruff pytest semgrep || true
+        ruff check . && LINT_OK=1 || true
+        pytest && TEST_OK=1 || true
+        semgrep scan --config auto --json --output semgrep.json --quiet || true
+        SEC_COUNT=$(python3 -c 'import json; print(len(json.load(open("semgrep.json")).get("results", [])))' 2>/dev/null || echo 0)
+      else
+        LINT_OK=1; TEST_OK=1
+      fi
+    - |
+      FLAGS="--base-ref origin/${CI_MERGE_REQUEST_TARGET_BRANCH_NAME} --min-score 70 --security-findings ${SEC_COUNT}"
+      [ "$TEST_OK" -eq 1 ] && FLAGS="$FLAGS --tests-passed"
+      [ "$LINT_OK" -eq 1 ] && FLAGS="$FLAGS --lint-passed"
+      PR_TITLE="${CI_MERGE_REQUEST_TITLE:-}" \
+      PR_BODY="${CI_MERGE_REQUEST_DESCRIPTION:-}" \
+      GIT_BRANCH="${CI_MERGE_REQUEST_SOURCE_BRANCH_NAME:-}" \
+      DOMAIN_ID="${DOMAIN_ID:-}" \
+      python3 scripts/mr_eval.py $FLAGS

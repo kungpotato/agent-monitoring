@@ -1,0 +1,54 @@
+{
+  "schema_version": "1.0.0",
+  "updated_at": "2026-12-20",
+  "mcp_servers": {
+    "approved": [
+      "chrome-devtools"
+    ],
+    "blocked": []
+  },
+  "tools": {
+    "antigravity": {
+      "allowed": [
+        "read_file",
+        "write_file",
+        "edit_file",
+        "run_command",
+        "manage_task",
+        "search_web",
+        "invoke_subagent",
+        "define_subagent",
+        "manage_subagents",
+        "send_message",
+        "ask_question",
+        "update_focus",
+        "update_steps",
+        "schedule",
+        "run_workflow",
+        "search_marketplace",
+        "list_plugin_accounts",
+        "call_mcp_tool",
+        "list_resources",
+        "read_resource"
+      ],
+      "blocked": []
+    },
+    "claude-code": {
+      "allowed": [
+        "Read",
+        "Write",
+        "Edit",
+        "MultiEdit",
+        "Bash",
+        "Glob",
+        "Grep",
+        "WebFetch",
+        "WebSearch",
+        "Task",
+        "TodoWrite",
+        "NotebookEdit"
+      ],
+      "blocked": []
+    }
+  }
+}

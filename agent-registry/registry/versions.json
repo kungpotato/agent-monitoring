@@ -1,0 +1,25 @@
+{
+  "schema_version": "1.0.0",
+  "updated_at": "2026-12-20",
+  "approved_models": {
+    "antigravity": [
+      "gemini-neon",
+      "gemini-carbon",
+      "gemini-hydrogen",
+      "gemini-3",
+      "gemini-4"
+    ],
+    "claude-code": [
+      "claude-opus-4",
+      "claude-sonnet-4",
+      "claude-haiku-4"
+    ]
+  },
+  "minimum_agent_versions": {
+    "claude-code": "2.1.0",
+    "antigravity": "2.0.0"
+  },
+  "prompt_registry": {
+    "engineering_standards_version": "1.0.0"
+  }
+}

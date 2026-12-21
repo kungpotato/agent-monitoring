@@ -1,0 +1,608 @@
+{
+  "uid": "ai-agent-command-center",
+  "title": "Engineering AI Agents — Executive Command Center (All Agents + Jira & Domain + Governance)",
+  "description": "Unified Grafana dashboard combining Coding Agent Insights (Claude Code, Codex, Antigravity) + 8 Executive KPIs + Jira & Domain Business Impact + Governance & Integrity",
+  "tags": ["ai-agents", "observability", "governance", "jira", "executive"],
+  "timezone": "browser",
+  "schemaVersion": 40,
+  "version": 1,
+  "refresh": "10s",
+  "time": { "from": "now-15m", "to": "now" },
+  "editable": true,
+  "graphTooltip": 1,
+  "templating": {
+    "list": [
+      {
+        "name": "domain",
+        "label": "Domain",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "prometheus-ai-obs" },
+        "query": "label_values(domain)",
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "current": { "text": "All", "value": ["$__all"] },
+        "refresh": 2,
+        "sort": 1
+      },
+      {
+        "name": "jira_project",
+        "label": "Jira Project",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "prometheus-ai-obs" },
+        "query": "label_values(jira_project)",
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "current": { "text": "All", "value": ["$__all"] },
+        "refresh": 2,
+        "sort": 1
+      },
+      {
+        "name": "agent",
+        "label": "Coding Agent",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "prometheus-ai-obs" },
+        "query": "label_values(agent)",
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "current": { "text": "All", "value": ["$__all"] },
+        "refresh": 2,
+        "sort": 1
+      },
+      {
+        "name": "skill_version",
+        "label": "Skill Version",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "prometheus-ai-obs" },
+        "query": "label_values(skill_version)",
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "current": { "text": "All", "value": ["$__all"] },
+        "refresh": 2,
+        "sort": 1
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 100,
+      "type": "row",
+      "title": "1. Executive Summary — Adoption, Quality, Speed & Cost",
+      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 1 },
+      "collapsed": false
+    },
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Active Developers",
+      "description": "Unique developers actively using AI Coding Agents",
+      "gridPos": { "x": 0, "y": 1, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus-ai-obs" },
+      "targets": [
+        {
+          "refId": "A",
+          "instant": true,
+          "expr": "count(count by (user_email) ({__name__=~\"antigravity_session_count|claude_code_session_count|codex_session_count\", domain=~\"$domain\"}))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "blue", "value": null },
+              { "color": "green", "value": 1 }
+            ]
+          }
+        }
+      },
+      "options": { "colorMode": "background", "graphMode": "none", "textMode": "value" }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Task Success Rate",
+      "description": "% of Agent tasks & MRs passing quality/acceptance gates",
+      "gridPos": { "x": 4, "y": 1, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus-ai-obs" },
+      "targets": [
+        {
+          "refId": "A",
+          "instant": true,
+          "expr": "100 * sum(agent_eval_mr_count{status=\"passed\", domain=~\"$domain\", jira_project=~\"$jira_project\", agent=~\"$agent\"}) / clamp_min(sum(agent_eval_mr_count{domain=~\"$domain\", jira_project=~\"$jira_project\", agent=~\"$agent\"}), 1)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "orange", "value": 70 },
+              { "color": "green", "value": 85 }
+            ]
+          }
+        }
+      },
+      "options": { "colorMode": "background", "graphMode": "area", "textMode": "value" }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Avg Jira Cycle Time",
+      "description": "Average hours from branch start to MR completion",
+      "gridPos": { "x": 8, "y": 1, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus-ai-obs" },
+      "targets": [
+        {
+          "refId": "A",
+          "instant": true,
+          "expr": "avg(agent_kpi_jira_cycle_time_hours{domain=~\"$domain\", jira_project=~\"$jira_project\", agent=~\"$agent\"})"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "h",
+          "decimals": 1,
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 8 },
+              { "color": "red", "value": 16 }
+            ]
+          }
+        }
+      },
+      "options": { "colorMode": "background", "graphMode": "area", "textMode": "value" }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Avg Cost / Jira Ticket",
+      "description": "Average AI token spend per completed Jira ticket (USD)",
+      "gridPos": { "x": 12, "y": 1, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus-ai-obs" },
+      "targets": [
+        {
+          "refId": "A",
+          "instant": true,
+          "expr": "avg(agent_kpi_jira_ticket_cost_usd{domain=~\"$domain\", jira_project=~\"$jira_project\", agent=~\"$agent\"})"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "decimals": 2,
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 1.0 },
+              { "color": "red", "value": 3.0 }
+            ]
+          }
+        }
+      },
+      "options": { "colorMode": "background", "graphMode": "area", "textMode": "value" }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "QA Reopen / Bug Rate",
+      "description": "% of AI-assisted Jira tickets reopened by QA",
+      "gridPos": { "x": 16, "y": 1, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus-ai-obs" },
+      "targets": [
+        {
+          "refId": "A",
+          "instant": true,
+          "expr": "100 * sum(agent_kpi_jira_reopen_count{status=\"reopened\", domain=~\"$domain\", jira_project=~\"$jira_project\", agent=~\"$agent\"}) / clamp_min(sum(agent_kpi_jira_reopen_count{domain=~\"$domain\", jira_project=~\"$jira_project\", agent=~\"$agent\"}), 1)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 15 },
+              { "color": "red", "value": 30 }
+            ]
+          }
+        }
+      },
+      "options": { "colorMode": "background", "graphMode": "none", "textMode": "value" }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Total AI Spend (USD)",
+      "description": "Cumulative model token cost across all Coding Agents",
+      "gridPos": { "x": 20, "y": 1, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus-ai-obs" },
+      "targets": [
+        {
+          "refId": "A",
+          "instant": true,
+          "expr": "sum(claude_code_cost_usage{domain=~\"$domain\"}) or vector(0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "decimals": 2,
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "purple", "value": null }
+            ]
+          }
+        }
+      },
+      "options": { "colorMode": "background", "graphMode": "area", "textMode": "value" }
+    },
+    {
+      "id": 200,
+      "type": "row",
+      "title": "2. Jira & Domain Business Impact (Cycle Time · Cost/Ticket · QA Reopen · Skill Version Impact)",
+      "gridPos": { "x": 0, "y": 5, "w": 24, "h": 1 },
+      "collapsed": false
+    },
+    {
+      "id": 7,
+      "type": "bargauge",
+      "title": "Jira Cycle Time (Hours): Approved Skill vs No Skill by Domain",
+      "gridPos": { "x": 0, "y": 6, "w": 6, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "prometheus-ai-obs" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{domain}} · {{skill_mode}}",
+          "expr": "avg by (domain, skill_mode) (agent_kpi_jira_cycle_time_hours{domain=~\"$domain\", jira_project=~\"$jira_project\", agent=~\"$agent\"})"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "h",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 6 },
+              { "color": "red", "value": 10 }
+            ]
+          }
+        }
+      },
+      "options": { "displayMode": "gradient", "orientation": "horizontal", "showUnfilled": true }
+    },
+    {
+      "id": 8,
+      "type": "bargauge",
+      "title": "Cost per Jira Ticket by Domain & Project (USD)",
+      "gridPos": { "x": 6, "y": 6, "w": 6, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "prometheus-ai-obs" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{domain}} ({{jira_project}})",
+          "expr": "avg by (domain, jira_project) (agent_kpi_jira_ticket_cost_usd{domain=~\"$domain\", jira_project=~\"$jira_project\", agent=~\"$agent\"})"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 0.6 },
+              { "color": "red", "value": 1.2 }
+            ]
+          }
+        }
+      },
+      "options": { "displayMode": "lcd", "orientation": "horizontal", "showUnfilled": true }
+    },
+    {
+      "id": 9,
+      "type": "bargauge",
+      "title": "QA Reopen Rate (%) by Domain (AI-Assisted vs Baseline)",
+      "gridPos": { "x": 12, "y": 6, "w": 6, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "prometheus-ai-obs" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{domain}} (ai={{ai_assisted}})",
+          "expr": "100 * (sum by (domain, ai_assisted) (agent_kpi_jira_reopen_count{status=\"reopened\", domain=~\"$domain\", jira_project=~\"$jira_project\"}) or 0 * sum by (domain, ai_assisted) (agent_kpi_jira_reopen_count{domain=~\"$domain\", jira_project=~\"$jira_project\"})) / clamp_min(sum by (domain, ai_assisted) (agent_kpi_jira_reopen_count{domain=~\"$domain\", jira_project=~\"$jira_project\"}), 1)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 15 },
+              { "color": "red", "value": 30 }
+            ]
+          }
+        }
+      },
+      "options": { "displayMode": "gradient", "orientation": "horizontal", "showUnfilled": true }
+    },
+    {
+      "id": 10,
+      "type": "bargauge",
+      "title": "Skill Impact: Review Rework & Defect Rate (%) by Skill Version",
+      "gridPos": { "x": 18, "y": 6, "w": 6, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "prometheus-ai-obs" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "Rework · {{domain}} v{{skill_version}}",
+          "expr": "100 * (sum by (domain, skill_version) (agent_eval_mr_rework_count{status=\"rework\", domain=~\"$domain\", skill_version=~\"$skill_version\"}) or 0 * sum by (domain, skill_version) (agent_eval_mr_rework_count{domain=~\"$domain\", skill_version=~\"$skill_version\"})) / clamp_min(sum by (domain, skill_version) (agent_eval_mr_rework_count{domain=~\"$domain\", skill_version=~\"$skill_version\"}), 1)"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "Defect · {{domain}} v{{skill_version}}",
+          "expr": "100 * (sum by (domain, skill_version) (agent_eval_mr_defect_count{status=\"defect\", domain=~\"$domain\", skill_version=~\"$skill_version\"}) or 0 * sum by (domain, skill_version) (agent_eval_mr_defect_count{domain=~\"$domain\", skill_version=~\"$skill_version\"})) / clamp_min(sum by (domain, skill_version) (agent_eval_mr_defect_count{domain=~\"$domain\", skill_version=~\"$skill_version\"}), 1)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 20 },
+              { "color": "red", "value": 40 }
+            ]
+          }
+        }
+      },
+      "options": { "displayMode": "gradient", "orientation": "horizontal", "showUnfilled": true }
+    },
+    {
+      "id": 300,
+      "type": "row",
+      "title": "3. Coding Agent Insights — Token Usage, Cost by Domain, Agent & Skill Adoption",
+      "gridPos": { "x": 0, "y": 13, "w": 24, "h": 1 },
+      "collapsed": false
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Token Consumption by Model & Type",
+      "gridPos": { "x": 0, "y": 14, "w": 6, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "prometheus-ai-obs" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{model}} ({{type}})",
+          "expr": "sum by (model, type) (claude_code_token_usage{domain=~\"$domain\"})"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": { "drawStyle": "bars", "fillOpacity": 75, "stacking": { "mode": "normal" } }
+        }
+      }
+    },
+    {
+      "id": 12,
+      "type": "bargauge",
+      "title": "AI Token Spend (USD) by Domain & Developer",
+      "gridPos": { "x": 6, "y": 14, "w": 6, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "prometheus-ai-obs" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{domain}} · {{user_email}}",
+          "expr": "sum by (domain, user_email) (claude_code_cost_usage{domain=~\"$domain\"})"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "blue", "value": null },
+              { "color": "purple", "value": 10 }
+            ]
+          }
+        }
+      },
+      "options": { "displayMode": "gradient", "orientation": "horizontal" }
+    },
+    {
+      "id": 13,
+      "type": "bargauge",
+      "title": "Agent Adoption — Sessions by Domain & Agent",
+      "gridPos": { "x": 12, "y": 14, "w": 6, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "prometheus-ai-obs" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{domain}} · {{__name__}}",
+          "expr": "sum by (domain, __name__) ({__name__=~\"antigravity_session_count|claude_code_session_count|codex_session_count\", domain=~\"$domain\"})"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{ "color": "super-light-blue", "value": null }]
+          }
+        }
+      },
+      "options": { "displayMode": "gradient", "orientation": "horizontal" }
+    },
+    {
+      "id": 14,
+      "type": "bargauge",
+      "title": "Actual Skill Adoption (Top Skills Used Across Domains)",
+      "gridPos": { "x": 18, "y": 14, "w": 6, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "prometheus-ai-obs" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{skill_name}} ({{domain}} · {{skill_status}})",
+          "expr": "sum by (skill_name, domain, skill_status) (agent_kpi_skill_usage_count{domain=~\"$domain\", agent=~\"$agent\"})"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{ "color": "green", "value": null }]
+          }
+        }
+      },
+      "options": { "displayMode": "gradient", "orientation": "horizontal" }
+    },
+    {
+      "id": 400,
+      "type": "row",
+      "title": "4. Governance, Security, Integrity & Agent Failure Diagnostics",
+      "gridPos": { "x": 0, "y": 21, "w": 24, "h": 1 },
+      "collapsed": false
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Retry / Loop Rate & Human Interventions",
+      "gridPos": { "x": 0, "y": 22, "w": 6, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "prometheus-ai-obs" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "Loop: {{tool_name}} ({{loop_type}})",
+          "expr": "sum by (tool_name, loop_type) (agent_governance_loop_count{domain=~\"$domain\", agent=~\"$agent\"})"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "Human: {{reason}}",
+          "expr": "sum by (reason) (agent_kpi_human_intervention_count{domain=~\"$domain\", agent=~\"$agent\"})"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": { "lineWidth": 2, "fillOpacity": 20 }
+        }
+      }
+    },
+    {
+      "id": 16,
+      "type": "bargauge",
+      "title": "Governance Policy Violations & Registry Tamper Alerts",
+      "gridPos": { "x": 6, "y": 22, "w": 6, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "prometheus-ai-obs" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "[{{category}}] {{rule}} ({{domain}})",
+          "expr": "sum by (category, rule, domain) (agent_governance_violation_count{domain=~\"$domain\", agent=~\"$agent\"})"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "orange", "value": null },
+              { "color": "red", "value": 2 }
+            ]
+          }
+        }
+      },
+      "options": { "displayMode": "gradient", "orientation": "horizontal" }
+    },
+    {
+      "id": 17,
+      "type": "piechart",
+      "title": "Skill & MCP Inventory Compliance",
+      "gridPos": { "x": 12, "y": 22, "w": 6, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "prometheus-ai-obs" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "Skills: {{status}}",
+          "expr": "sum by (status) (agent_governance_inventory_skills{domain=~\"$domain\"})"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "MCPs: {{status}}",
+          "expr": "sum by (status) (agent_governance_inventory_mcps{domain=~\"$domain\"})"
+        }
+      ],
+      "options": { "pieType": "donut", "legend": { "displayMode": "table", "placement": "right", "values": ["value", "percent"] } }
+    },
+    {
+      "id": 18,
+      "type": "bargauge",
+      "title": "Tool Failure Classification & MR Quality Score",
+      "gridPos": { "x": 18, "y": 22, "w": 6, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "prometheus-ai-obs" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "Failure: {{failure_class}} ({{tool_name}})",
+          "expr": "sum by (failure_class, tool_name) (agent_governance_failure_count{domain=~\"$domain\", agent=~\"$agent\"})"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "MR Score: {{domain}} ({{agent}})",
+          "expr": "avg by (domain, agent) (agent_eval_mr_score{domain=~\"$domain\", agent=~\"$agent\"})"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{ "color": "yellow", "value": null }]
+          }
+        }
+      },
+      "options": { "displayMode": "gradient", "orientation": "horizontal" }
+    }
+  ]
+}

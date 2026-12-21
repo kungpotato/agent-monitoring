@@ -1,0 +1,175 @@
+{
+  "schema_version": "1.0.0",
+  "updated_at": "2026-12-20",
+  "owner": "platform-engineering",
+  "skills": {
+    "agent-reach": {
+      "version": "1.0.0",
+      "sha256": "2aabbbc56bf52c93",
+      "owner": "platform-engineering",
+      "status": "approved",
+      "allowed_agents": ["antigravity", "claude-code"]
+    },
+    "dart-expert": {
+      "version": "1.0.0",
+      "sha256": "c19855842aa4af90",
+      "owner": "mobile-team",
+      "status": "approved",
+      "allowed_agents": ["claude-code", "antigravity"]
+    },
+    "docx": {
+      "version": "1.0.0",
+      "sha256": "0bd90681fcab2e28",
+      "owner": "platform-engineering",
+      "status": "approved",
+      "allowed_agents": ["claude-code", "antigravity"]
+    },
+    "drawio-skill": {
+      "version": "1.0.0",
+      "sha256": "2b2718db634fe405",
+      "owner": "platform-engineering",
+      "status": "approved",
+      "allowed_agents": ["claude-code", "antigravity"]
+    },
+    "feynman-learning": {
+      "version": "1.0.0",
+      "sha256": "fdc42a6c7f2794c9",
+      "owner": "platform-engineering",
+      "status": "approved",
+      "allowed_agents": ["claude-code", "antigravity"]
+    },
+    "n8n-cli": {
+      "version": "1.0.0",
+      "sha256": "8ede540cb5c1d52c",
+      "owner": "platform-engineering",
+      "status": "approved",
+      "allowed_agents": ["claude-code", "antigravity"]
+    },
+    "pptx": {
+      "version": "1.0.0",
+      "sha256": "b6f25545bfb35873",
+      "owner": "platform-engineering",
+      "status": "approved",
+      "allowed_agents": ["claude-code", "antigravity"]
+    },
+    "senior-architect": {
+      "version": "1.0.0",
+      "sha256": "59c6829066912ad8",
+      "owner": "platform-engineering",
+      "status": "approved",
+      "allowed_agents": ["claude-code", "antigravity"]
+    },
+    "skill-creator": {
+      "version": "1.0.0",
+      "sha256": "4af710902bc19720",
+      "owner": "platform-engineering",
+      "status": "approved",
+      "allowed_agents": ["claude-code", "antigravity"]
+    },
+    "sub-agent-creator": {
+      "version": "1.0.0",
+      "sha256": "e7107dfac9307acb",
+      "owner": "platform-engineering",
+      "status": "approved",
+      "allowed_agents": ["claude-code", "antigravity"]
+    },
+    "xlsx": {
+      "version": "1.0.0",
+      "sha256": "020ccdb5932257b6",
+      "owner": "platform-engineering",
+      "status": "approved",
+      "allowed_agents": ["claude-code", "antigravity"]
+    },
+    "microsoft-foundry": {
+      "version": "1.0.0",
+      "sha256": "82f1b2f3455aa4b1",
+      "owner": "platform-engineering",
+      "status": "approved",
+      "allowed_agents": ["antigravity", "claude-code"]
+    },
+    "finetuning": {
+      "version": "1.0.0",
+      "sha256": "7a17789cb61e026a",
+      "owner": "platform-engineering",
+      "status": "approved",
+      "allowed_agents": ["antigravity", "claude-code"]
+    },
+    "deploy-model": {
+      "version": "1.0.0",
+      "sha256": "ae0de869fdaee1a6",
+      "owner": "platform-engineering",
+      "status": "approved",
+      "allowed_agents": ["antigravity", "claude-code"]
+    },
+    "capacity": {
+      "version": "1.0.0",
+      "sha256": "91b3ce958de44f72",
+      "owner": "platform-engineering",
+      "status": "approved",
+      "allowed_agents": ["antigravity", "claude-code"]
+    },
+    "customize": {
+      "version": "1.0.0",
+      "sha256": "d0a25090ffc3e139",
+      "owner": "platform-engineering",
+      "status": "approved",
+      "allowed_agents": ["antigravity", "claude-code"]
+    },
+    "preset": {
+      "version": "1.0.0",
+      "sha256": "a2bab6b973292e2e",
+      "owner": "platform-engineering",
+      "status": "approved",
+      "allowed_agents": ["antigravity", "claude-code"]
+    },
+    "a11y-debugging": {
+      "version": "1.14.0",
+      "sha256": "e6e1620e4c1d54be",
+      "owner": "chrome-devtools-plugin",
+      "status": "approved",
+      "allowed_agents": ["antigravity"]
+    },
+    "chrome-devtools": {
+      "version": "1.14.0",
+      "sha256": "76a8190930095c7f",
+      "owner": "chrome-devtools-plugin",
+      "status": "approved",
+      "allowed_agents": ["antigravity"]
+    },
+    "cookie-debugging": {
+      "version": "1.14.0",
+      "sha256": "f0f0daa1d75def39",
+      "owner": "chrome-devtools-plugin",
+      "status": "approved",
+      "allowed_agents": ["antigravity"]
+    },
+    "debug-optimize-lcp": {
+      "version": "1.14.0",
+      "sha256": "d6486b728d7c891e",
+      "owner": "chrome-devtools-plugin",
+      "status": "approved",
+      "allowed_agents": ["antigravity"]
+    },
+    "inspect-in-devtools": {
+      "version": "1.14.0",
+      "sha256": "ef0227754fc542d2",
+      "owner": "chrome-devtools-plugin",
+      "status": "approved",
+      "allowed_agents": ["antigravity"]
+    },
+    "memory-leak-debugging": {
+      "version": "1.14.0",
+      "sha256": "895127ac55a3f2c4",
+      "owner": "chrome-devtools-plugin",
+      "status": "approved",
+      "allowed_agents": ["antigravity"]
+    },
+    "troubleshooting": {
+      "version": "1.14.0",
+      "sha256": "80357d865f9604c1",
+      "owner": "chrome-devtools-plugin",
+      "status": "approved",
+      "allowed_agents": ["antigravity"]
+    }
+  }
+}
